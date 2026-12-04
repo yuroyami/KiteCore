@@ -20,7 +20,9 @@ class StringFormatJvmTest {
     @Test
     fun portableFormatsMatchJavaStringFormatWithRootLocale() {
         cases().forEach { case ->
+            // KiteCore writes "\n" for %n on every host. Java writes the line separator of the host.
             val expected = java.lang.String.format(Locale.ROOT, case.format, *case.arguments)
+                .replace(System.lineSeparator(), "\n")
             val receiverResult = case.format.kiteFormat(*case.arguments)
             val companionResult = String.kiteFormat(case.format, *case.arguments)
 
@@ -211,7 +213,7 @@ class StringFormatJvmTest {
     }
 
     private fun assertMatchesJavaRoot(format: String, argument: Any) {
-        val expected = java.lang.String.format(Locale.ROOT, format, argument)
+        val expected = java.lang.String.format(Locale.ROOT, format, argument).replace(System.lineSeparator(), "\n")
         val actual = format.kiteFormat(argument)
         assertEquals(expected, actual, "$format with ${describe(argument)}")
     }

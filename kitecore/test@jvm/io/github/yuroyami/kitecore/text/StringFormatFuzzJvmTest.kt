@@ -47,7 +47,10 @@ class StringFormatFuzzJvmTest {
     }
 
     private fun compare(format: String, arguments: Array<Any?>, mismatches: MutableList<String>) {
-        val java = runCatching { java.lang.String.format(Locale.ROOT, format, *arguments) }
+        // KiteCore writes "\n" for %n on every host. Java writes the line separator of the host.
+        val java = runCatching {
+            java.lang.String.format(Locale.ROOT, format, *arguments).replace(System.lineSeparator(), "\n")
+        }
         val kite = runCatching { format.kiteFormat(*arguments) }
         val javaFailure = java.exceptionOrNull()
         val kiteFailure = kite.exceptionOrNull()
