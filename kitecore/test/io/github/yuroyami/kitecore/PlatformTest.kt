@@ -37,6 +37,6 @@ class PlatformTest {
 
     @Test
     fun version_is_exposed() {
-        assertTrue(KiteCore.VERSION.isNotBlank())
+        assertTrue(Regex("\\d+\\.\\d+\\.\\d+.*").matches(KiteCore.VERSION), "VERSION = ${KiteCore.VERSION}")
     }
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -290,20 +291,29 @@ class SyncTest {
     fun singleFlightHoldsUpUnderRealThreads() = runTest {
         val flight = SingleFlight<Int, Int>()
         val executions = MutableStateFlow(0)
+        val started = MutableStateFlow(0)
+        val release = CompletableDeferred<Unit>()
         val results = withContext(Dispatchers.Default) {
-            (0 until 400).map { caller ->
+            val calls = (0 until 400).map { caller ->
                 async {
                     val key = caller % 8
+                    started.update { it + 1 }
                     flight.run(key) {
                         executions.update { it + 1 }
-                        yield()
+                        // The first caller of each key holds its flight until every caller joined.
+                        release.await()
                         key * 10
                     }
                 }
-            }.awaitAll()
+            }
+            started.first { it == 400 }
+            // A caller that counted itself still needs a moment to join its flight.
+            delay(500)
+            release.complete(Unit)
+            calls.awaitAll()
         }
         assertEquals((0 until 400).map { (it % 8) * 10 }, results)
-        assertTrue(executions.value in 8..400, "executions = ${executions.value}")
+        assertEquals(8, executions.value)
         assertEquals(0, flight.inFlightKeyCount())
     }
 
@@ -417,5 +427,42 @@ class SyncTest {
         }
         assertFalse(failure is CancellationException, "expected a fast failure, got $failure")
         assertEquals(0, flights.inFlightKeyCount())
+    }
+
+    @Test
+    fun singleFlightLetsACancelledJoinerLeaveWithoutStoppingTheFlight() = runTest {
+        val flight = SingleFlight<String, Int>()
+        var executions = 0
+        val gate = CompletableDeferred<Unit>()
+        val owner = async { flight.run("k") { executions++; gate.await(); 1 } }
+        runCurrent()
+        val joiner = launch { flight.run("k") { executions++; 2 } }
+        runCurrent()
+        joiner.cancel()
+        joiner.join()
+        assertTrue(joiner.isCancelled)
+        assertTrue(flight.isInFlight("k"))
+        gate.complete(Unit)
+        assertEquals(1, owner.await())
+        assertEquals(1, executions)
+        assertEquals(0, flight.inFlightKeyCount())
+    }
+
+    @Test
+    fun suspendLazyLetsACancelledWaiterLeaveWithoutStoppingTheInitializer() = runTest {
+        var starts = 0
+        val gate = CompletableDeferred<Unit>()
+        val lazyValue = suspendLazy { starts++; gate.await(); 5 }
+        val first = async { lazyValue.get() }
+        runCurrent()
+        val waiter = launch { lazyValue.get() }
+        runCurrent()
+        waiter.cancel()
+        waiter.join()
+        assertTrue(waiter.isCancelled)
+        gate.complete(Unit)
+        assertEquals(5, first.await())
+        assertEquals(1, starts)
+        assertTrue(lazyValue.isInitialized)
     }
 }

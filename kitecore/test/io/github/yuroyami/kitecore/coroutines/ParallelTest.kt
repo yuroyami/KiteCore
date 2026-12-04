@@ -19,8 +19,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -228,5 +230,65 @@ class ParallelTest {
             withTimeout(5.seconds) { block() }
         }
         assertTrue(currentTime - start < 1_000, "the call hung for ${currentTime - start} ms")
+    }
+
+    @Test
+    fun parallelForEachFailureCancelsSiblingsAndRethrows() = runTest {
+        for (concurrency in listOf(1, 2, Int.MAX_VALUE)) {
+            var siblingCancelled = false
+            val failure = assertFailsWith<IllegalStateException> {
+                listOf(1, 2, 3).parallelForEach(concurrency) { element ->
+                    if (element == 1) {
+                        delay(10)
+                        throw IllegalStateException("boom")
+                    }
+                    try {
+                        delay(1000)
+                    } catch (cause: CancellationException) {
+                        siblingCancelled = true
+                        throw cause
+                    }
+                }
+            }
+            assertEquals("boom", failure.message)
+            // With one worker, element 1 fails before another element starts.
+            assertEquals(concurrency > 1, siblingCancelled, "concurrency = $concurrency")
+        }
+    }
+
+    @Test
+    fun cancellingTheCallerCancelsEveryRunningCallFirst() = runTest {
+        for (useMap in listOf(true, false)) {
+            for (concurrency in listOf(2, Int.MAX_VALUE)) {
+                var started = 0
+                var cancelled = 0
+                var cancelledWhenThrown = -1
+                val block: suspend (Int) -> Unit = {
+                    started++
+                    try {
+                        awaitCancellation()
+                    } catch (cause: CancellationException) {
+                        cancelled++
+                        throw cause
+                    }
+                }
+                val caller = launch {
+                    try {
+                        if (useMap) (1..4).toList().parallelMap(concurrency) { block(it) }
+                        else (1..4).toList().parallelForEach(concurrency) { block(it) }
+                    } catch (cause: CancellationException) {
+                        cancelledWhenThrown = cancelled
+                        throw cause
+                    }
+                }
+                runCurrent()
+                val running = minOf(concurrency, 4)
+                assertEquals(running, started)
+                caller.cancel()
+                caller.join()
+                assertTrue(caller.isCancelled)
+                assertEquals(running, cancelledWhenThrown, "map = $useMap, concurrency = $concurrency")
+            }
+        }
     }
 }

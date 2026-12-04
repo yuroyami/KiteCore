@@ -6,11 +6,14 @@ package io.github.yuroyami.kitecore
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitAll
@@ -212,5 +215,22 @@ class ProgressFutureTest {
         }
         assertEquals("Progress(99%)", Progress(0.999f).toString())
         assertEquals("Progress(100%)", Progress(1f).toString())
+    }
+
+    @Test
+    fun lazy_start_waits_for_await() = runTest {
+        var ran = false
+        val f = asyncWithProgress(start = CoroutineStart.LAZY) {
+            ran = true
+            report(0.5f)
+            "x"
+        }
+        runCurrent()
+        assertFalse(ran)
+        assertFalse(f.deferred.isActive)
+        assertNull(f.progress.value.fraction)
+        assertEquals("x", f.await())
+        assertTrue(ran)
+        assertEquals(1f, f.progress.value.fraction)
     }
 }
