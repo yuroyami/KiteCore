@@ -6,6 +6,9 @@ package io.github.yuroyami.kitecore
  * The kind of platform the code runs on, for `when` branches in common code.
  *
  * Read it from [Platform.family]. Branch on this enum, never on the strings of [Platform].
+ *
+ * New entries can be added in a minor release. Always keep an `else` branch in a `when`
+ * on this enum.
  */
 public enum class PlatformFamily {
     /** An Android app or library, on a device or an emulator. */
@@ -27,8 +30,8 @@ public enum class PlatformFamily {
     WASM,
 
     /**
-     * An Apple OS other than iOS and macOS. No target that KiteCore builds today
-     * returns it, so keep an `OTHER` or `else` branch for targets added later.
+     * A platform that has no entry of its own yet. No target that KiteCore builds today
+     * returns it.
      */
     OTHER,
 }

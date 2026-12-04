@@ -18,7 +18,7 @@ println(platform)              // "iOS 17.4 (iPhone15,3)"
 
 ## Branch on the family
 
-`PlatformFamily` is a coarse enum made for `when` in shared code: `ANDROID`, `JVM`, `IOS`, `MACOS`, `JS`, `WASM`, and `OTHER` for an Apple OS other than iOS and macOS. No target that KiteCore builds today returns `OTHER`; keep a branch for it so your code works when targets are added.
+`PlatformFamily` is a coarse enum made for `when` in shared code: `ANDROID`, `JVM`, `IOS`, `MACOS`, `JS`, `WASM`, and `OTHER` for a platform that has no entry of its own yet. No target that KiteCore builds today returns `OTHER`. New entries can be added in a minor release, so always keep an `else` branch in a `when` on this enum.
 
 ```kotlin
 import io.github.yuroyami.kitecore.Platform
@@ -28,7 +28,7 @@ val layout = when (Platform.current.family) {
     PlatformFamily.ANDROID, PlatformFamily.IOS -> Layout.Mobile
     PlatformFamily.JVM, PlatformFamily.MACOS -> Layout.Desktop
     PlatformFamily.JS, PlatformFamily.WASM -> Layout.Web
-    PlatformFamily.OTHER -> Layout.Desktop
+    else -> Layout.Desktop
 }
 ```
 

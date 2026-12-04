@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference. On older JDKs and on Android, the formatter of the platform can differ in the last
   digits of rare floating-point values.
 - The docs now name the targets that run the tests and the targets that are only compiled.
+- The docs of `PlatformFamily` now say that new entries can be added in a minor release, so a
+  `when` on it needs an `else` branch. `OTHER` now means a platform that has no entry of its own.
 
 ### Fixed
 
