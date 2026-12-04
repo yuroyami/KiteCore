@@ -12,8 +12,13 @@ class IoDispatcherInstallTest {
     // fallback check and the post-install check must stay in one method.
     @Test
     fun fallback_then_install_then_installed_wins() {
+        try {
+            assertSame(Dispatchers.Default, ioDispatcher)
+            installIoDispatcher(Dispatchers.Unconfined)
+            assertSame(Dispatchers.Unconfined, ioDispatcher)
+        } finally {
+            resetIoDispatcherForTest()
+        }
         assertSame(Dispatchers.Default, ioDispatcher)
-        installIoDispatcher(Dispatchers.Unconfined)
-        assertSame(Dispatchers.Unconfined, ioDispatcher)
     }
 }

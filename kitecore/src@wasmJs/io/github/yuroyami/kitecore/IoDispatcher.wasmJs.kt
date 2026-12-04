@@ -13,3 +13,8 @@ public actual fun installIoDispatcher(dispatcher: CoroutineDispatcher) {
 
 public actual val ioDispatcher: CoroutineDispatcher
     get() = installed ?: Dispatchers.Default
+
+/** Removes the installed dispatcher, so a test can restore the state that it found. */
+internal fun resetIoDispatcherForTest() {
+    installed = null
+}
