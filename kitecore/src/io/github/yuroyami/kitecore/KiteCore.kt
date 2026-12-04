@@ -12,5 +12,5 @@ public object KiteCore {
      *
      * It is a `const`, so the compiler copies the value into your code.
      */
-    public const val VERSION: String = "0.2.0"
+    public const val VERSION: String = "0.3.0"
 }

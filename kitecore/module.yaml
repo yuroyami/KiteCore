@@ -45,7 +45,7 @@ settings:
     enabled: true
     group: io.github.yuroyami
     # After a change, run `./kotlin do updateVersion` to update KiteCore.VERSION.
-    version: 0.2.0
+    version: 0.3.0
     pom:
       name: KiteCore
       url: https://github.com/yuroyami/KiteCore

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
 ### Added
 
 - The POM of the `kitecore` artifact depends on `kitecore-jvm`, so a plain Maven project can
@@ -36,8 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [yuroyami.github.io/KiteCore/api](https://yuroyami.github.io/KiteCore/api/).
 - The pages of the API reference moved from `api/kitecore/...` to `api/-kite-core/...`. The
   start page `api/` stays the same.
-- The tests no longer run on JS, because the Kotlin Toolchain cannot run JS tests yet. The JS
-  target still builds, and the common tests still run on the JVM, Android, iOS, macOS and Wasm.
 - On JS and Wasm, `ioDispatcher` no longer logs a console warning when no dispatcher is
   installed. The docs no longer suggest a Web Worker dispatcher, because no dispatcher can run
   Kotlin code in a Web Worker. On the web, `withContext(ioDispatcher)` runs the block on the
