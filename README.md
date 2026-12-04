@@ -318,15 +318,16 @@ read it.
 
 ## How it is tested
 
-118 shared tests run on each of five targets: the JVM, the Android host, the iOS simulator,
-macOS, and Wasm in the browser. 17 more tests cover cases that only the JVM or Wasm has.
+123 shared tests run on each of five targets: the JVM, the Android host, the iOS simulator,
+macOS, and Wasm in the browser. 23 more tests cover cases that only the JVM or Wasm has.
 The JS target is compiled but not tested, because the Kotlin Toolchain cannot run JS tests
 yet. The `iosArm64` and `iosX64` targets are compiled but not tested. Every public function
 and class has a test.
 
 `String.format` is checked against `java.util.Formatter` itself. A seeded test compares
 60,000 random patterns on every JVM run. A shared test compares 2,000 doubles with a table
-from JDK 21 on every target that runs tests. Before 0.2.0, a longer run compared about 2.3
+from JDK 21 on every target that runs tests. Another shared test compares the fast digit search
+with the exact one for about 120,000 doubles. Before 0.2.0, a longer run compared about 2.3
 million patterns and found no difference.
 
 The cancellation tests cover the cases that often go wrong: a timeout inside the block, a

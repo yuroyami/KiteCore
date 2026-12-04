@@ -62,8 +62,6 @@ public class StringFormatException public constructor(message: String) : Illegal
  *   such a call does not compile.
  * - `%S` and the other upper-case conversions use the Unicode data of the runtime.
  *   A very new character can differ between runtimes.
- * - `%e`, `%f` and `%g` cost several times more than on the JVM. In a hot path, such as
- *   once per frame, format once and keep the text.
  *
  * @receiver the pattern, in `java.util.Formatter` syntax.
  * @param args the values for the conversions, in order.
@@ -628,7 +626,7 @@ private fun floatingArgument(value: Any): FloatingArgument? {
 }
 
 private fun fixedDecimalMagnitude(value: Double, fractionDigits: Int, alternate: Boolean): String =
-    fixedDecimalMagnitude(exactDecimal(value), fractionDigits, alternate)
+    fixedDecimalMagnitude(shortestDecimal(value), fractionDigits, alternate)
 
 private fun fixedDecimalMagnitude(decimal: ExactDecimal, fractionDigits: Int, alternate: Boolean): String {
     val units = roundedDecimalUnits(decimal, fractionDigits)
@@ -640,7 +638,7 @@ private fun fixedDecimalMagnitude(decimal: ExactDecimal, fractionDigits: Int, al
 
 private fun scientificDecimalMagnitude(value: Double, fractionDigits: Int, alternate: Boolean): String {
     val significantDigits = fractionDigits + 1
-    val rounded = roundedSignificant(exactDecimal(value), significantDigits)
+    val rounded = roundedSignificant(shortestDecimal(value), significantDigits)
     val digits = rounded.digits.padEnd(significantDigits, '0')
     val significand = buildString(significantDigits + 1) {
         append(digits[0])
@@ -653,7 +651,7 @@ private fun scientificDecimalMagnitude(value: Double, fractionDigits: Int, alter
 }
 
 private fun generalDecimalMagnitude(value: Double, significantDigits: Int, grouping: Boolean): String {
-    val decimal = exactDecimal(value)
+    val decimal = shortestDecimal(value)
     val rounded = roundedSignificant(decimal, significantDigits)
     return if (rounded.exponent < -4 || rounded.exponent >= significantDigits) {
         val digits = rounded.digits.padEnd(significantDigits, '0')
@@ -674,7 +672,8 @@ private fun generalDecimalMagnitude(value: Double, significantDigits: Int, group
     }
 }
 
-private data class ExactDecimal(
+/** The decimal number `digits * 10^-scale`. */
+internal data class ExactDecimal(
     val digits: String,
     val scale: Int,
 )
@@ -684,7 +683,12 @@ private data class RoundedSignificant(
     val exponent: Int,
 )
 
-private fun exactDecimal(value: Double): ExactDecimal {
+/**
+ * The exact path of [shortestDecimal]: it writes out every digit of the double and of the two
+ * midpoints, then searches the shortest decimal between them. It is slow. [shortestDecimal] uses
+ * it when the fast path cannot decide, and the tests use it as the reference for the fast path.
+ */
+internal fun shortestDecimalExact(value: Double): ExactDecimal {
     if (value == 0.0) return ExactDecimal("0", 0)
     val absoluteBits = value.toBits() and Long.MAX_VALUE
     val exponentBits = (absoluteBits ushr 52).toInt()

@@ -81,8 +81,6 @@ erased runtimes: `%s` and `%h` follow that runtime's boxed-number methods, which
 can differ from Java wrapper output. Use the dedicated numeric conversions when
 JVM-style numeric rendering is required.
 
-`%e`, `%f` and `%g` cost several times more than on the JVM. In a hot path, such as once per frame, format once and keep the text.
-
 ## Reference
 
 | API | Description |

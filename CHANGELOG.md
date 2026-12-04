@@ -51,9 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   locale, call `java.lang.String.format(locale, pattern, ...)`.
 - `SingleFlight.run { ... }` without a key no longer compiles. Before, it called the `run` of the
   standard library and shared nothing.
-- `String.format` with `%e`, `%f` and `%g` is faster. It finds the shortest decimal of a double
-  with an exact range test instead of parsing up to 16 strings, and `%g` computes it once. The
-  output is unchanged.
+- `String.format` with `%e`, `%f` and `%g` is much faster. It computes the shortest decimal of a
+  double with 64-bit integer arithmetic (the Schubfach method) instead of parsing up to 16
+  strings. On the JVM, `%.2f` now takes about as long as `java.util.Formatter`, and `%e` and `%g`
+  take up to twice as long. Before, they took 6 to 14 times as long. The output is unchanged.
 - `mapState` and `combineStates` store the result until a source changes. A read without a
   change, and the other collectors of one change, no longer run the transform again. The
   transform must depend only on the source values.
