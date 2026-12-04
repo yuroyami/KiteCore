@@ -7,7 +7,7 @@ every KMP target: Android, JVM, iOS, macOS, JS, and Wasm.
 
 | API | What it does |
 | --- | --- |
-| [`ioDispatcher`](io-dispatcher.md) | `Dispatchers.IO` under one name on every target |
+| [`ioDispatcher`](io-dispatcher.md) | `Dispatchers.IO` under one name in common code. On the web, the block runs on the calling thread. |
 | [`asyncWithProgress { }`](progress-future.md) | `async`, plus a `StateFlow` of live progress |
 | [`WeakRef<T>`](weakref.md) | weak reference usable from common code |
 | [`Platform.current`](platform.md) | OS name, version, device model, family |
@@ -30,7 +30,7 @@ kotlin {
 ## Thirty seconds of flavor
 
 ```kotlin
-// Blocking work off the main thread, on every target:
+// Blocking work off the main thread, on the targets that have threads:
 val bytes = withContext(ioDispatcher) { readFileBlocking(path) }
 
 // A future that reports progress:

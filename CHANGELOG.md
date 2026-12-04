@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   start page `api/` stays the same.
 - The tests no longer run on JS, because the Kotlin Toolchain cannot run JS tests yet. The JS
   target still builds, and the common tests still run on the JVM, Android, iOS, macOS and Wasm.
+- On JS and Wasm, `ioDispatcher` no longer logs a console warning when no dispatcher is
+  installed. The docs no longer suggest a Web Worker dispatcher, because no dispatcher can run
+  Kotlin code in a Web Worker. On the web, `withContext(ioDispatcher)` runs the block on the
+  calling thread.
 
 ### Fixed
 

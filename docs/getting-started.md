@@ -31,8 +31,9 @@ Supported targets: Android (minSdk 21), `jvm`, `iosArm64`, `iosSimulatorArm64`,
 ## Step 2: Move blocking work off the main thread
 
 `ioDispatcher` resolves to the real `Dispatchers.IO` on JVM, Android, iOS, and
-macOS. On the web targets it resolves to whatever you install, falling back to
-`Dispatchers.Default` with a one-time warning.
+macOS. On the web targets it resolves to whatever you install, else to
+`Dispatchers.Default`. On the web, the block still runs on the calling thread,
+because no dispatcher can run Kotlin code in a Web Worker.
 
 ```kotlin
 import io.github.yuroyami.kitecore.ioDispatcher
@@ -44,7 +45,7 @@ suspend fun loadConfig(path: String): Config =
     }
 ```
 
-See [IO dispatcher](io-dispatcher.md) for the web setup.
+See [IO dispatcher](io-dispatcher.md) for the limit on the web.
 
 ## Step 3: Report progress from a long operation
 
@@ -92,7 +93,7 @@ Each package has its own walkthrough page in the navigation.
 
 ## Where next
 
-- [IO dispatcher](io-dispatcher.md): per-target behavior and web setup.
+- [IO dispatcher](io-dispatcher.md): per-target behavior and the limit on the web.
 - [Progress futures](progress-future.md): slices, phases, cancellation.
 - [Weak references](weakref.md): platform semantics and the support flag.
 - [Platform identity](platform.md): branching on the host platform.

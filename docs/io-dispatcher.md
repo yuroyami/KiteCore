@@ -1,6 +1,6 @@
 # IO dispatcher
 
-`ioDispatcher` is a top-level `CoroutineDispatcher` for blocking and IO-bound work in shared code. On targets with real threads it resolves to `Dispatchers.IO`; on the web it resolves to a dispatcher you install, with a warned fallback when you do not.
+`ioDispatcher` is a top-level `CoroutineDispatcher` for blocking and IO-bound work in shared code. On targets with real threads it resolves to `Dispatchers.IO`. On the web it resolves to a dispatcher that you install, else to `Dispatchers.Default`. On the web, the block always runs on the calling thread.
 
 ```kotlin
 import io.github.yuroyami.kitecore.ioDispatcher
@@ -13,8 +13,8 @@ import io.github.yuroyami.kitecore.ioDispatcher
 | JVM | `Dispatchers.IO` |
 | Android | `Dispatchers.IO` |
 | iOS, macOS | `Dispatchers.IO` (elastic up to 64 threads on Kotlin/Native) |
-| js | the dispatcher passed to `installIoDispatcher`, otherwise `Dispatchers.Default` with a one-time warning |
-| wasmJs | the dispatcher passed to `installIoDispatcher`, otherwise `Dispatchers.Default` with a one-time warning |
+| js | the dispatcher passed to `installIoDispatcher`, otherwise `Dispatchers.Default` |
+| wasmJs | the dispatcher passed to `installIoDispatcher`, otherwise `Dispatchers.Default` |
 
 ## Move blocking work off the caller
 
@@ -30,17 +30,21 @@ suspend fun readSettings(path: String): Settings = withContext(ioDispatcher) {
 }
 ```
 
-On JVM, Android, and Apple targets the block runs on an IO pool thread. On js and wasmJs it runs wherever `ioDispatcher` currently points, which is why the next section matters.
+On JVM, Android, and Apple targets the block runs on an IO pool thread. On js and wasmJs it runs on the calling thread.
+
+## Know the limit on the web
+
+On JS and Wasm, no dispatcher can run Kotlin code off the main thread, because a Web Worker has its own memory. There, `withContext(ioDispatcher)` runs the block on the calling thread, so blocking or CPU-heavy work still freezes the page. For heavy work on the web, run a separate Worker script and exchange messages with it.
 
 ## Install a dispatcher on web
 
-No OS thread pool exists on js and wasmJs. `installIoDispatcher` sets the dispatcher that `ioDispatcher` resolves to on those targets:
+`installIoDispatcher` sets the dispatcher that `ioDispatcher` resolves to on js and wasmJs. It cannot move work off the main thread. Use it for a dispatcher on the same thread with another policy, for example a test dispatcher:
 
 ```kotlin
 import io.github.yuroyami.kitecore.installIoDispatcher
 
 fun main() {
-    installIoDispatcher(workerBackedDispatcher)
+    installIoDispatcher(myDispatcher)
     startApp()
 }
 ```
@@ -51,18 +55,8 @@ Rules:
 - A later call replaces the previously installed dispatcher.
 - On JVM, Android, and Apple targets the call is a no-op, because `ioDispatcher` is already backed by a real thread pool. It is safe to call unconditionally from common code.
 
-KiteCore does not ship a Worker-backed dispatcher. Bring your own, and install it with `installIoDispatcher`.
+## Understand the fallback
 
-## Understand the fallback warning
+If nothing was installed on js or wasmJs, `ioDispatcher` returns `Dispatchers.Default`, the single-threaded JS event loop. Coroutines still run, suspend, and resume correctly. Long computations still freeze the UI, as described above.
 
-If nothing was installed on js or wasmJs, the first read of `ioDispatcher` prints one console warning per program run and returns `Dispatchers.Default`, the single-threaded JS event loop:
-
-```
-[KiteCore] ioDispatcher: no Web Worker dispatcher installed; falling back to
-Dispatchers.Default (single-threaded JS event loop). Heavy/blocking work will
-not leave the main thread. ...
-```
-
-The fallback is functional: coroutines still run, suspend, and resume correctly. What it cannot do is move CPU-heavy or blocking work off the main thread, so long computations will freeze the UI. To fix that, install a Worker-backed dispatcher as shown above.
-
-The warning prints once, on the first fallback read. Installing a dispatcher afterwards still works: the next read resolves to it.
+Installing a dispatcher after the first read still works: the next read resolves to it.

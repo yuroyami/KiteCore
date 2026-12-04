@@ -152,10 +152,13 @@ val bytes = withContext(ioDispatcher) { readFileBlocking(path) }
 | JS, Wasm | the dispatcher that you pass to `installIoDispatcher(...)` |
 
 > [!WARNING]
-> Browsers and Node have no thread pool for blocking work. Without setup, `ioDispatcher`
-> falls back to `Dispatchers.Default` and logs one warning. On JS, that dispatcher is the
-> main thread. Call `installIoDispatcher(...)` once at startup with a dispatcher that runs
-> off the main thread, such as one backed by a Web Worker.
+> On JS and Wasm, no dispatcher can run Kotlin code off the main thread, because a Web Worker
+> has its own memory. There, `withContext(ioDispatcher)` runs the block on the calling thread, so
+> blocking or CPU-heavy work still freezes the page. For heavy work on the web, run a separate
+> Worker script and exchange messages with it.
+> Without setup, `ioDispatcher` is `Dispatchers.Default` on JS and Wasm.
+> `installIoDispatcher(...)` replaces it with a dispatcher on the same thread that has another
+> policy, for example a test dispatcher.
 
 ### Report progress with `asyncWithProgress`
 
@@ -292,7 +295,7 @@ read it.
 
 | Topic | What to expect |
 | --- | --- |
-| `ioDispatcher` on the web | It helps only after you call `installIoDispatcher(...)`. KiteCore does not ship a worker-backed dispatcher. |
+| `ioDispatcher` on the web | The block runs on the calling thread. No dispatcher can run Kotlin code in a Web Worker. |
 | `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. Check `WeakRef.isWeakSupported`. |
 | `Platform` | The strings come from the host and can be empty. Do not parse them for version checks. |
 | `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. |
