@@ -677,23 +677,49 @@ private fun exactDecimal(value: Double): ExactDecimal {
     if (value == 0.0) return ExactDecimal("0", 0)
     val exact = exactBinaryDecimal(value)
     val absoluteBits = value.toBits() and Long.MAX_VALUE
+    // Below a power of two the doubles are twice as dense, so the nearest candidate can miss
+    // while the candidate on the other side of the value still round-trips.
+    val isPowerOfTwo = (absoluteBits and 0x000f_ffff_ffff_ffffL) == 0L && (absoluteBits ushr 52) > 1L
     for (significantDigits in 2..17) {
         val rounded = roundedSignificant(exact, significantDigits, tiesToEven = true)
-        val candidate = buildString(significantDigits + 8) {
-            append(rounded.digits[0])
-            append('.')
-            append(rounded.digits, 1, rounded.digits.length)
-            append('e')
-            append(rounded.exponent)
-        }
-        if ((candidate.toDouble().toBits() and Long.MAX_VALUE) == absoluteBits) {
-            return ExactDecimal(
-                digits = rounded.digits,
-                scale = rounded.digits.length - rounded.exponent - 1,
-            )
+        if (rounded.roundTripsTo(absoluteBits)) return rounded.toExactDecimal()
+        if (isPowerOfTwo && exact.digits.length > significantDigits) {
+            val neighbor = otherNeighbor(exact, significantDigits, rounded)
+            if (neighbor.roundTripsTo(absoluteBits)) return neighbor.toExactDecimal()
         }
     }
     return exact
+}
+
+private fun RoundedSignificant.roundTripsTo(absoluteBits: Long): Boolean {
+    val candidate = buildString(digits.length + 8) {
+        append(digits[0])
+        append('.')
+        append(digits, 1, digits.length)
+        append('e')
+        append(exponent)
+    }
+    return (candidate.toDouble().toBits() and Long.MAX_VALUE) == absoluteBits
+}
+
+private fun RoundedSignificant.toExactDecimal(): ExactDecimal =
+    ExactDecimal(digits = digits, scale = digits.length - exponent - 1)
+
+/**
+ * Returns the candidate with [significantDigits] digits on the other side of [exact] from
+ * [rounded]. The two candidates are the truncated digits and the truncated digits plus one unit
+ * in the last place.
+ */
+private fun otherNeighbor(exact: ExactDecimal, significantDigits: Int, rounded: RoundedSignificant): RoundedSignificant {
+    val exponent = exact.digits.length - exact.scale - 1
+    val truncated = exact.digits.substring(0, significantDigits)
+    if (rounded.digits != truncated || rounded.exponent != exponent) return RoundedSignificant(truncated, exponent)
+    val up = incrementDecimalString(truncated)
+    return if (up.length > significantDigits) {
+        RoundedSignificant("1" + "0".repeat(significantDigits - 1), exponent + 1)
+    } else {
+        RoundedSignificant(up, exponent)
+    }
 }
 
 /*
