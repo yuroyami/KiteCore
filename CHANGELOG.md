@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - KiteCore now builds with the [Kotlin Toolchain](https://kotlin-toolchain.org) instead of
   Gradle. The public API and the coordinates `io.github.yuroyami:kitecore` stay the same.
-- KiteCore now builds with Kotlin 2.4.21 instead of 2.4.10.
+- KiteCore now builds with Kotlin 2.5.0 instead of 2.4.10. A project that uses KiteCore on iOS,
+  macOS, JS or Wasm needs Kotlin 2.5.0 or later, because a Kotlin 2.4 compiler cannot read
+  libraries built with Kotlin 2.5. JVM and Android projects can stay on Kotlin 2.4.
 - The Wasm artifact is now `kitecore-wasmjs` instead of `kitecore-wasm-js`. Gradle finds it
   through the module metadata, so `implementation("io.github.yuroyami:kitecore:...")` keeps
   working. Only a direct dependency on `kitecore-wasm-js` must change.

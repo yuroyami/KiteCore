@@ -19,7 +19,7 @@
   <a href="https://central.sonatype.com/artifact/io.github.yuroyami/kitecore"><img src="https://img.shields.io/maven-central/v/io.github.yuroyami/kitecore?label=Maven%20Central" alt="Maven Central"></a>
   <a href="https://github.com/yuroyami/KiteCore/actions/workflows/ci.yml"><img src="https://github.com/yuroyami/KiteCore/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://yuroyami.github.io/KiteCore/"><img src="https://img.shields.io/badge/docs-yuroyami.github.io-1f6feb" alt="Docs"></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4.21"></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.5.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
 </p>
 
@@ -280,7 +280,7 @@ read it.
 | Android | minSdk 21 |
 | JVM | bytecode 11, so JDK 11 and later |
 | iOS | `iosArm64`, `iosSimulatorArm64`, `iosX64` |
-| macOS | `macosArm64`. Kotlin 2.4 deprecated `macosX64`, so KiteCore does not build it. |
+| macOS | `macosArm64`. Kotlin 2.5 removed `macosX64`, so KiteCore does not build it. |
 | JS | browser and Node |
 | Wasm | `wasmJs`, browser and Node |
 
