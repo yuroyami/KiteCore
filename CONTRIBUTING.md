@@ -23,10 +23,17 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
 
 ## Rules
 
-- **Public API is guarded.** Explicit API mode is on, and the JVM ABI dump in
-  `kitecore/api/jvm/kitecore.api` is committed. `./kotlin check` fails when the public API
-  differs from the dump. If you change the public API on purpose, run `./kotlin do updateAbi`
-  and commit the new dump in the same commit.
+- **Public API is guarded.** Explicit API mode is on, and two ABI dumps are committed:
+  - `kitecore/api/jvm/kitecore.api` holds the JVM API. `./kotlin check abi` compares it with
+    the build. `./kotlin do updateAbi` writes it.
+  - `kitecore/api/kitecore.klib.api` holds the klib API of iOS, macOS, JS and Wasm, and the
+    unique name of the klibs. `./kotlin check klibAbi` compares it with the build, and
+    `./kotlin do updateKlibAbi` writes it. Both read the klibs from the build folder, so run
+    `./kotlin build -p <platform>` for the six klib platforms first. Build the native
+    platforms one at a time on a machine with little memory.
+
+  If you change the public API on purpose, update both dumps and commit them in the same
+  commit.
 - Every public declaration carries KDoc. README examples must be real outputs
   of the code, not aspirational ones.
 - Tests accompany behavior changes, especially on the web targets.

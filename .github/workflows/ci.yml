@@ -42,5 +42,7 @@ jobs:
           restore-keys: kotlin-toolchain-${{ runner.os }}-
       - name: Test (macOS, iOS simulator)
         run: ./kotlin test -p macosArm64 -p iosSimulatorArm64
-      - name: Build (iOS device, iOS Intel simulator)
-        run: ./kotlin build -p iosArm64 -p iosX64
+      - name: Build (iOS, macOS, JS, Wasm)
+        run: ./kotlin build -p iosArm64 -p iosSimulatorArm64 -p iosX64 -p macosArm64 -p js -p wasmJs
+      - name: Check the klib API
+        run: ./kotlin check klibAbi

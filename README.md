@@ -312,7 +312,7 @@ read it.
 | `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. On JS, strings and numbers are held strongly. Check `WeakRef.isWeakSupported`. |
 | `Platform` | The strings come from the host and can be empty. Do not parse them for version checks. |
 | `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. |
-| API stability | Explicit API mode and a committed ABI dump make every signature change visible. They do not make the API stable before 1.0. |
+| API stability | Explicit API mode and the committed ABI dumps of the JVM and the klibs make every signature change visible. They do not make the API stable before 1.0. |
 
 </details>
 
@@ -334,8 +334,9 @@ caller that is cancelled while it waits, and a block that calls its own `SingleF
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). A change to the public API also needs a new ABI
-dump. Make it with `./kotlin do updateAbi`. Every change comes with tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md). A change to the public API also needs new ABI
+dumps. Make them with `./kotlin do updateAbi` and `./kotlin do updateKlibAbi`. Every change
+comes with tests.
 Run them on the web targets too, because most subtle bugs show up there.
 
 ## License

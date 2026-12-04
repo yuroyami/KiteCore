@@ -95,7 +95,11 @@ settings@web:
     freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecore ]
 
 # Tests compile into their own klib, which needs a different name. The test blocks name the same
-# platforms as the blocks above, so the toolchain applies them last.
+# platforms as the blocks above, so the toolchain applies them last. Keep all five blocks: the
+# toolchain passes its own test name first and the flags above last, so without a block the test
+# klib gets the name of the library klib. The test link then fails with "The same
+# 'unique_name=io.github.yuroyami:kitecore' found in more than one library" (checked on Kotlin
+# Toolchain 0.14.1 for wasmJs and macosArm64). The compiler warns that a flag is passed twice.
 test-settings@iosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecore_test, -Xshort-module-name=kitecore_test ]
@@ -122,6 +126,8 @@ plugins:
     file: src/io/github/yuroyami/kitecore/KiteCore.kt
   abi-check:
     enabled: true
+    # The klibs of the merged klib ABI dump. Build each platform before `./kotlin check klibAbi`.
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, js, wasmJs ]
   dokka:
     enabled: true
     moduleName: KiteCore
