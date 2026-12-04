@@ -9,10 +9,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import io.github.yuroyami.kitecore.flow.mapState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
@@ -208,15 +208,23 @@ public fun <T> CoroutineScope.asyncWithProgress(
     start: CoroutineStart = CoroutineStart.DEFAULT,
     block: suspend ProgressScope.() -> T,
 ): ProgressFuture<T> {
-    val state = MutableStateFlow(Progress(null))
+    val state = MutableStateFlow(Snapshot(Progress(null), closed = false))
     val deferred = async(context, start) {
         SliceScope(this, state, base = 0f, width = 1f).block()
     }
     deferred.invokeOnCompletion { cause ->
-        if (cause == null) state.update { Progress(1f, it.phase) }
+        // A new Snapshot never equals the old one, so this write always lands. A report that
+        // read the open snapshot then fails its compare-and-set and sees `closed` on retry.
+        state.update { Snapshot(if (cause == null) Progress(1f, it.progress.phase) else it.progress, closed = true) }
     }
-    return ProgressFuture(deferred, state.asStateFlow())
+    return ProgressFuture(deferred, state.mapState { it.progress })
 }
+
+/**
+ * The value behind the bar of [asyncWithProgress]. It keeps identity equality, so the final
+ * write of the completion handler always changes the state, even when the last report was equal.
+ */
+private class Snapshot(val progress: Progress, val closed: Boolean)
 
 /**
  * Joins a [Deferred] and a progress flow that you already have into one [ProgressFuture].
@@ -253,7 +261,7 @@ public fun <T> Deferred<T>.withProgress(progress: StateFlow<Progress>): Progress
  */
 private class SliceScope(
     scope: CoroutineScope,
-    private val state: MutableStateFlow<Progress>,
+    private val state: MutableStateFlow<Snapshot>,
     private val base: Float,
     private val width: Float,
     initialPhase: String? = null,
@@ -274,9 +282,9 @@ private class SliceScope(
         if (phase != null) currentPhase = phase
         // Constructor clamps to 0..1 and maps NaN to indeterminate.
         val next = Progress(fraction?.let { base + it.coerceIn(0f, 1f) * width }, currentPhase)
-        // The activity check runs inside the update loop, so a report that races the
-        // completion handler either lands before it or is dropped.
-        state.update { current -> if (job?.isActive == false) current else next }
+        // The checks run inside the update loop, so a report that races the completion
+        // handler either lands before it or is dropped.
+        state.update { current -> if (current.closed || job?.isActive == false) current else Snapshot(next, closed = false) }
     }
 
     override fun report(done: Long, total: Long, phase: String?) {

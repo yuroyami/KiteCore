@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   caller that is not inside the block. Such a call now waits for the result. A real call from
   inside the block now fails with `IllegalStateException` also without a `Job` in the context
   and inside `withContext(NonCancellable)`. Before, these calls waited forever.
+- A late report from another thread can no longer leave the bar of a finished
+  `asyncWithProgress` below 100%.
 
 ## [0.2.0] - 2026-09-29
 
