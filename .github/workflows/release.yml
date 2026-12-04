@@ -10,6 +10,8 @@ env:
 jobs:
   publish:
     runs-on: macos-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       # Reads the version under `publishing:` in module.yaml, not the Kotlin or JDK version.
