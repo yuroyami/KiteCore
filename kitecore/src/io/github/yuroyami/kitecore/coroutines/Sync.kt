@@ -182,10 +182,13 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
      */
     public suspend fun get(): T {
         val fast = stored
-        if (fast !== UninitializedValue) {
-            @Suppress("UNCHECKED_CAST")
-            return fast as T
-        }
+        @Suppress("UNCHECKED_CAST")
+        if (fast !== UninitializedValue) return fast as T
+        // A tail call, so get() needs no state machine and allocates nothing once the value exists.
+        return initializeOrWait()
+    }
+
+    private suspend fun initializeOrWait(): T {
         check(!isInsideBlockOf(this)) {
             "SuspendLazy.get() was called from inside its own initializer, so it would wait for itself forever."
         }
