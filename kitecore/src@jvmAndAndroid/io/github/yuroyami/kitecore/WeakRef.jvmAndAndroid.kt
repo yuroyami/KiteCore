@@ -2,8 +2,7 @@
 
 package io.github.yuroyami.kitecore
 
-// Identical to the jvmMain copy. KiteCore has no shared jvm/android source set;
-// keep the two in sync.
+// One copy for the JVM and Android, through the jvmAndAndroid alias in module.yaml.
 public actual class WeakRef<T : Any> actual constructor(referred: T) {
 
     private val ref = java.lang.ref.WeakReference(referred)

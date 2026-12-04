@@ -2,6 +2,10 @@ product:
   type: kmp/lib
   platforms: [ jvm, android, iosArm64, iosSimulatorArm64, iosX64, macosArm64, js, wasmJs ]
 
+# Code in src@jvmAndAndroid compiles for both the JVM and Android.
+aliases:
+  - jvmAndAndroid: [ jvm, android ]
+
 description: >-
   Runtime utilities for Kotlin Multiplatform: one IO dispatcher name for every target, progress-reporting futures,
   weak references and platform identity in common code, a portable String.format, and a few coroutine and Flow helpers.
