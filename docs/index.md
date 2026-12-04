@@ -1,7 +1,7 @@
 # KiteCore
 
 Runtime utilities for Kotlin Multiplatform. One dependency (kotlinx-coroutines),
-every KMP target: Android, JVM, iOS, macOS, JS, and Wasm.
+six platforms: Android, JVM, iOS, macOS, JS, and Wasm.
 
 ## What you get
 
@@ -56,7 +56,8 @@ feature you need from the navigation.
 ## Status
 
 Pre-1.0. The public surface is guarded by explicit API mode and a committed ABI
-dump; every API is tested on the full target matrix.
+dump. The tests run on the JVM, Android (host tests), macOS, the iOS simulator, and
+Wasm in a browser. JS, `iosArm64` and `iosX64` are compiled, not tested.
 
 ## License
 

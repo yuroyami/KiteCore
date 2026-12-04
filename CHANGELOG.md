@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The docs of `String.format` now name `java.util.Formatter` of JDK 21 and later as the
   reference. On older JDKs and on Android, the formatter of the platform can differ in the last
   digits of rare floating-point values.
+- The docs now name the targets that run the tests and the targets that are only compiled.
 
 ### Fixed
 

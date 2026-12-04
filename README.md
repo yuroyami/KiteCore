@@ -30,7 +30,9 @@
 ## What you get
 
 Every Kotlin Multiplatform project writes the same few `expect`/`actual` helpers again,
-each one a little differently. KiteCore writes them once and tests them on every target.
+each one a little differently. KiteCore writes them once and tests them on the JVM, Android
+(host tests), macOS, the iOS simulator and Wasm in a browser. JS, `iosArm64` and `iosX64` are
+compiled, not tested.
 It is one artifact, and its only dependency is `kotlinx-coroutines-core`.
 
 <table>
@@ -279,14 +281,14 @@ read it.
 
 ## Platforms
 
-| Target | Notes |
-| --- | --- |
-| Android | minSdk 21 |
-| JVM | bytecode 11, so JDK 11 and later |
-| iOS | `iosArm64`, `iosSimulatorArm64`, `iosX64` |
-| macOS | `macosArm64`. Kotlin 2.5 removed `macosX64`, so KiteCore does not build it. |
-| JS | browser and Node |
-| Wasm | `wasmJs`, browser and Node |
+| Target | Tested | Notes |
+| --- | --- | --- |
+| Android | Yes, host tests | minSdk 21 |
+| JVM | Yes | bytecode 11, so JDK 11 and later |
+| iOS | `iosSimulatorArm64` only. `iosArm64` and `iosX64` are compiled, not tested. | `iosArm64`, `iosSimulatorArm64`, `iosX64` |
+| macOS | Yes | `macosArm64`. Kotlin 2.5 removed `macosX64`, so KiteCore does not build it. |
+| JS | No, compiled only | browser and Node |
+| Wasm | Yes, in a browser | `wasmJs`, browser and Node |
 
 ## Good to know
 
