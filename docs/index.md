@@ -21,7 +21,7 @@ six platforms: Android, JVM, iOS, macOS, JS, and Wasm.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:kitecore:0.2.0")
+            implementation("io.github.yuroyami:kitecore:0.3.0")
         }
     }
 }
@@ -56,8 +56,8 @@ feature you need from the navigation.
 ## Status
 
 Pre-1.0. The public surface is guarded by explicit API mode and a committed ABI
-dump. The tests run on the JVM, Android (host tests), macOS, the iOS simulator, and
-Wasm in a browser. JS, `iosArm64` and `iosX64` are compiled, not tested.
+dump. The tests run on the JVM, Android (host tests), macOS, the iOS simulator, Wasm
+in a browser, and JS in Node. `iosArm64` and `iosX64` are compiled, not tested.
 
 ## License
 

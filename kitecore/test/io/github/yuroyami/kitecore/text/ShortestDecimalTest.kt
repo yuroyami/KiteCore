@@ -58,7 +58,8 @@ class ShortestDecimalTest {
         assertEquals(ExactDecimal("10", -22), shortestDecimal(1e23))
         assertEquals(ExactDecimal("49", 325), shortestDecimal(Double.MIN_VALUE))
         assertEquals(ExactDecimal("17976931348623157", -292), shortestDecimal(Double.MAX_VALUE))
-        assertEquals(ExactDecimal("10000000149011612", 17), shortestDecimal(0.1f.toDouble()))
+        // 0.1f widened to Double. Kotlin/JS keeps a Float at Double precision, so 0.1f.toDouble() is 0.1 there.
+        assertEquals(ExactDecimal("10000000149011612", 17), shortestDecimal(Double.fromBits(0x3FB99999A0000000L)))
         assertEquals(ExactDecimal("15", 1), shortestDecimal(-1.5))
     }
 

@@ -31,8 +31,8 @@
 
 Every Kotlin Multiplatform project writes the same few `expect`/`actual` helpers again,
 each one a little differently. KiteCore writes them once and tests them on the JVM, Android
-(host tests), macOS, the iOS simulator and Wasm in a browser. JS, `iosArm64` and `iosX64` are
-compiled, not tested.
+(host tests), macOS, the iOS simulator, Wasm in a browser and JS in Node. `iosArm64` and
+`iosX64` are compiled, not tested.
 It is one artifact, and its only dependency is `kotlinx-coroutines-core`.
 
 <table>
@@ -117,13 +117,13 @@ Requirements:
 | JDK | 11 |
 | Android | `minSdk` 21 |
 
-KiteCore is on Maven Central at `0.2.0`:
+KiteCore is on Maven Central at `0.3.0`:
 
 ```kotlin
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:kitecore:0.2.0")
+            implementation("io.github.yuroyami:kitecore:0.3.0")
         }
     }
 }
@@ -133,7 +133,7 @@ With the [Kotlin Toolchain](https://kotlin-toolchain.org), add it to `module.yam
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecore:0.2.0
+  - io.github.yuroyami:kitecore:0.3.0
 ```
 
 Good to know:
@@ -297,7 +297,7 @@ read it.
 | JVM | Yes | bytecode 11, so JDK 11 and later |
 | iOS | `iosSimulatorArm64` only. `iosArm64` and `iosX64` are compiled, not tested. | `iosArm64`, `iosSimulatorArm64`, `iosX64` |
 | macOS | Yes | `macosArm64`. Kotlin 2.5 removed `macosX64`, so KiteCore does not build it. |
-| JS | No, compiled only | browser and Node |
+| JS | Yes, in Node | browser and Node |
 | Wasm | Yes, in a browser | `wasmJs`, browser and Node |
 
 ## Good to know
@@ -318,10 +318,10 @@ read it.
 
 ## How it is tested
 
-123 shared tests run on each of five targets: the JVM, the Android host, the iOS simulator,
-macOS, and Wasm in the browser. 23 more tests cover cases that only the JVM or Wasm has.
-The JS target is compiled but not tested, because the Kotlin Toolchain cannot run JS tests
-yet. The `iosArm64` and `iosX64` targets are compiled but not tested. Every public function
+123 shared tests run on each of six targets: the JVM, the Android host, the iOS simulator,
+macOS, Wasm in the browser and JS in Node. 24 more tests cover cases that only the JVM, Wasm
+or JS has. The Kotlin Toolchain cannot run JS tests yet, so a small Gradle build in
+`tools/js-tests` runs them. The `iosArm64` and `iosX64` targets are compiled but not tested. Every public function
 and class has a test.
 
 `String.format` is checked against `java.util.Formatter` itself. A seeded test compares

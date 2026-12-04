@@ -18,7 +18,8 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
   to the SDK of Android Studio.
 - Apple targets build and run their tests only on macOS with Xcode.
 - The Wasm tests run in a headless Chrome that the toolchain downloads.
-- The toolchain cannot run JS tests yet. The JS target still compiles.
+- The toolchain cannot run JS tests yet. Run them with Gradle 9.9.3 or later:
+  `gradle -p tools/js-tests jsTest`. Remove `tools/js-tests` when `./kotlin test -p js` works.
 - `./kotlin check` runs every test twice: once for the debug build and once for the release build.
 
 ## Rules
