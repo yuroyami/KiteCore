@@ -85,6 +85,7 @@ public fun <T> Flow<T>.throttleFirst(window: Duration): Flow<T> {
  *
  * @param concurrency the largest number of calls that run at the same time. At least 1.
  * @throws IllegalArgumentException if [concurrency] is less than 1.
+ * @see io.github.yuroyami.kitecore.coroutines.parallelMap
  */
 public fun <T, R> Flow<T>.mapAsync(concurrency: Int, transform: suspend (T) -> R): Flow<R> {
     require(concurrency >= 1) { "concurrency must be at least 1 but was $concurrency" }

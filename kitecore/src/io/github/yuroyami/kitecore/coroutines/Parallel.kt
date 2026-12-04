@@ -21,8 +21,10 @@ import kotlinx.coroutines.launch
  * ```
  *
  * ### How it runs
- * - At most [concurrency] calls run at the same time. A large input does not start
- *   one coroutine per element: a fixed group of [concurrency] coroutines takes the
+ * - At most [concurrency] calls run at the same time.
+ * - With the default [concurrency], every element gets its own coroutine and all of them
+ *   start at once, so memory grows with the input. Pass a limit for large inputs. With a
+ *   limit below the element count, a fixed group of [concurrency] coroutines takes the
  *   elements in order.
  * - The first failure cancels the other calls, and `parallelMap` throws it.
  * - `parallelMap` copies the elements before it starts. A later change to the source
@@ -36,11 +38,14 @@ import kotlinx.coroutines.launch
  * - The default [concurrency] has no limit. For network or disk work, pass a limit.
  * - The calls run on the dispatcher of the caller. For blocking calls, wrap the
  *   work in `withContext(ioDispatcher)`.
+ * - Each element costs one coroutine hand-off. For a cheap action on a large list, split
+ *   the list with `chunked` and run the chunks in parallel.
  *
  * @param concurrency the largest number of calls that run at the same time. At least 1.
  *   The default, [Int.MAX_VALUE], means no limit.
  * @throws IllegalArgumentException if [concurrency] is less than 1.
  * @see parallelForEach
+ * @see io.github.yuroyami.kitecore.flow.mapAsync
  */
 public suspend fun <T, R> Iterable<T>.parallelMap(
     concurrency: Int = Int.MAX_VALUE,

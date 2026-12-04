@@ -70,7 +70,7 @@ Java's format syntax in common code. The output is the same as the JVM formatter
 <td width="33%" valign="top">
 
 **Coroutine helpers**<br>
-Retry with backoff, bounded `parallelMap`, `SingleFlight`, `suspendLazy`, and a few `Flow` operators.
+Retry with backoff, `parallelMap` with an optional limit, `SingleFlight`, `suspendLazy`, and a few `Flow` operators.
 
 </td>
 </tr>

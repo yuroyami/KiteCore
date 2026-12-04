@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installed. The docs no longer suggest a Web Worker dispatcher, because no dispatcher can run
   Kotlin code in a Web Worker. On the web, `withContext(ioDispatcher)` runs the block on the
   calling thread.
+- The docs of `parallelMap` and `parallelForEach` now say that the default `concurrency` starts
+  one coroutine per element, so memory grows with the input. Pass a limit for large inputs.
 
 ### Fixed
 
