@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   through the module metadata, so `implementation("io.github.yuroyami:kitecore:...")` keeps
   working. Only a direct dependency on `kitecore-wasm-js` must change.
 - The Android classes are now Java 11 bytecode instead of Java 21 bytecode.
+- The JS klib no longer sets `jsOutputName`. In a JS build, the output file of KiteCore no
+  longer starts with `KiteCore-kitecore`.
 - The javadoc jars are empty. The API reference is at
   [yuroyami.github.io/KiteCore/api](https://yuroyami.github.io/KiteCore/api/).
 - The pages of the API reference moved from `api/kitecore/...` to `api/-kite-core/...`. The
