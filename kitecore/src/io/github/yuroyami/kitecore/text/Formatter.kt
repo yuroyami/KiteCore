@@ -625,8 +625,11 @@ private fun floatingArgument(value: Any): FloatingArgument? {
     )
 }
 
-private fun fixedDecimalMagnitude(value: Double, fractionDigits: Int, alternate: Boolean): String {
-    val units = roundedDecimalUnits(exactDecimal(value), fractionDigits)
+private fun fixedDecimalMagnitude(value: Double, fractionDigits: Int, alternate: Boolean): String =
+    fixedDecimalMagnitude(exactDecimal(value), fractionDigits, alternate)
+
+private fun fixedDecimalMagnitude(decimal: ExactDecimal, fractionDigits: Int, alternate: Boolean): String {
+    val units = roundedDecimalUnits(decimal, fractionDigits)
     if (fractionDigits == 0) return if (alternate) "$units." else units
     val padded = units.padStart(fractionDigits + 1, '0')
     val point = padded.length - fractionDigits
@@ -662,7 +665,8 @@ private fun generalDecimalMagnitude(value: Double, significantDigits: Int, group
         }
     } else {
         val fractionDigits = significantDigits - rounded.exponent - 1
-        var fixed = fixedDecimalMagnitude(value, fractionDigits, alternate = false)
+        // Reuse the shortest decimal from above instead of computing it again.
+        var fixed = fixedDecimalMagnitude(decimal, fractionDigits, alternate = false)
         if (grouping) fixed = groupFixedDecimal(fixed)
         fixed
     }
@@ -680,31 +684,55 @@ private data class RoundedSignificant(
 
 private fun exactDecimal(value: Double): ExactDecimal {
     if (value == 0.0) return ExactDecimal("0", 0)
-    val exact = exactBinaryDecimal(value)
     val absoluteBits = value.toBits() and Long.MAX_VALUE
-    // Below a power of two the doubles are twice as dense, so the nearest candidate can miss
-    // while the candidate on the other side of the value still round-trips.
-    val isPowerOfTwo = (absoluteBits and 0x000f_ffff_ffff_ffffL) == 0L && (absoluteBits ushr 52) > 1L
+    val exponentBits = (absoluteBits ushr 52).toInt()
+    val fraction = absoluteBits and 0x000f_ffff_ffff_ffffL
+    val significand = if (exponentBits == 0) fraction else (1L shl 52) or fraction
+    val binaryExponent = if (exponentBits == 0) -1074 else exponentBits - 1075
+    val exact = exactDecimalOf(significand, binaryExponent)
+
+    // The decimals that a correct parser rounds to this double lie between the two midpoints to
+    // its neighbors. Below a power of two the doubles are twice as dense, so the lower midpoint
+    // is closer. A decimal on a midpoint rounds to the even significand.
+    val isPowerOfTwo = fraction == 0L && exponentBits > 1
+    val upper = exactDecimalOf(2 * significand + 1, binaryExponent - 1)
+    val lower = if (isPowerOfTwo) {
+        exactDecimalOf(4 * significand - 1, binaryExponent - 2)
+    } else {
+        exactDecimalOf(2 * significand - 1, binaryExponent - 1)
+    }
+    val boundsInclusive = significand % 2L == 0L
+    fun RoundedSignificant.roundsToValue(): Boolean {
+        val toLower = compareDecimal(digits, exponent, lower)
+        val toUpper = compareDecimal(digits, exponent, upper)
+        return (toLower > 0 || (boundsInclusive && toLower == 0)) &&
+            (toUpper < 0 || (boundsInclusive && toUpper == 0))
+    }
+
     for (significantDigits in 2..17) {
         val rounded = roundedSignificant(exact, significantDigits, tiesToEven = true)
-        if (rounded.roundTripsTo(absoluteBits)) return rounded.toExactDecimal()
+        if (rounded.roundsToValue()) return rounded.toExactDecimal()
+        // The nearest candidate can miss the closer lower midpoint while the candidate on the
+        // other side of the value is still inside.
         if (isPowerOfTwo && exact.digits.length > significantDigits) {
             val neighbor = otherNeighbor(exact, significantDigits, rounded)
-            if (neighbor.roundTripsTo(absoluteBits)) return neighbor.toExactDecimal()
+            if (neighbor.roundsToValue()) return neighbor.toExactDecimal()
         }
     }
     return exact
 }
 
-private fun RoundedSignificant.roundTripsTo(absoluteBits: Long): Boolean {
-    val candidate = buildString(digits.length + 8) {
-        append(digits[0])
-        append('.')
-        append(digits, 1, digits.length)
-        append('e')
-        append(exponent)
+/** Compares the positive decimal `digits * 10^(exponent - digits.length + 1)` with [other]. */
+private fun compareDecimal(digits: String, exponent: Int, other: ExactDecimal): Int {
+    val otherExponent = other.digits.length - other.scale - 1
+    if (exponent != otherExponent) return exponent.compareTo(otherExponent)
+    val length = maxOf(digits.length, other.digits.length)
+    for (index in 0 until length) {
+        val a = if (index < digits.length) digits[index] else '0'
+        val b = if (index < other.digits.length) other.digits[index] else '0'
+        if (a != b) return a.compareTo(b)
     }
-    return (candidate.toDouble().toBits() and Long.MAX_VALUE) == absoluteBits
+    return 0
 }
 
 private fun RoundedSignificant.toExactDecimal(): ExactDecimal =
@@ -733,20 +761,8 @@ private fun otherNeighbor(exact: ExactDecimal, significantDigits: Int, rounded: 
  * representation below is used to derive that shortest round-tripping decimal
  * without delegating formatting to a platform API.
  */
-private fun exactBinaryDecimal(value: Double): ExactDecimal {
-    val bits = value.toBits() and Long.MAX_VALUE
-    val exponentBits = ((bits ushr 52) and 0x7ffL).toInt()
-    val fraction = bits and 0x000f_ffff_ffff_ffffL
-    val significand: Long
-    val binaryExponent: Int
-    if (exponentBits == 0) {
-        significand = fraction
-        binaryExponent = -1074
-    } else {
-        significand = (1L shl 52) or fraction
-        binaryExponent = exponentBits - 1023 - 52
-    }
-
+/** Returns the exact decimal value of `significand * 2^binaryExponent`. */
+private fun exactDecimalOf(significand: Long, binaryExponent: Int): ExactDecimal {
     // significand * 2^e is an integer for e >= 0. For e < 0 it equals significand * 5^-e / 10^-e,
     // so both cases multiply an integer by a power of 2 or 5.
     val number = DecimalLimbs(significand)

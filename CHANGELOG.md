@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   locale, call `java.lang.String.format(locale, pattern, ...)`.
 - `SingleFlight.run { ... }` without a key no longer compiles. Before, it called the `run` of the
   standard library and shared nothing.
+- `String.format` with `%e`, `%f` and `%g` is faster. It finds the shortest decimal of a double
+  with an exact range test instead of parsing up to 16 strings, and `%g` computes it once. The
+  output is unchanged.
 
 ### Fixed
 
