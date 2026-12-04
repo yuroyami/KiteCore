@@ -12,6 +12,11 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      # Reads the version under `publishing:` in module.yaml, not the Kotlin or JDK version.
+      - name: Check that the tag matches the version
+        run: |
+          version=$(awk '/^  publishing:/{p=1;next} p && /^  [^ ]/{p=0} p && /^    version:/{print $2; exit}' kitecore/module.yaml)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
       - name: Check the public API and KiteCore.VERSION
         run: ./kotlin check abi version
       - name: Publish to Maven Central

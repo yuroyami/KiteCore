@@ -42,3 +42,5 @@ jobs:
           restore-keys: kotlin-toolchain-${{ runner.os }}-
       - name: Test (macOS, iOS simulator)
         run: ./kotlin test -p macosArm64 -p iosSimulatorArm64
+      - name: Build (iOS device, iOS Intel simulator)
+        run: ./kotlin build -p iosArm64 -p iosX64
