@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change, and the other collectors of one change, no longer run the transform again. The
   transform must depend only on the source values.
 - `SuspendLazy.get()` no longer allocates after the value exists.
+- On JS, a `WeakRef` of a string or a number no longer throws and catches a `TypeError` inside.
 
 ### Fixed
 

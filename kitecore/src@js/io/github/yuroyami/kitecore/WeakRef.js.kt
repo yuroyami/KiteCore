@@ -4,16 +4,13 @@ package io.github.yuroyami.kitecore
 
 // Kotlin/JS objects are JS objects, so the ES2021 `WeakRef` holds them directly.
 // Feature-detect it; on a pre-ES2021 runtime fall back to a strong hold and
-// report isWeakSupported = false. JS primitives (String, boxed numbers) are not
-// valid WeakRef targets, so the try/catch below falls back to a strong hold for
+// report isWeakSupported = false. JS primitives (strings, numbers, booleans) are not
+// valid WeakRef targets, so the type test below falls back to a strong hold for
 // those referents.
 private val hasWeakRef: Boolean = js("typeof WeakRef !== 'undefined'")
 
 private fun newWeakRefOrNull(o: Any): dynamic =
-    js("(function(t){ try { return new WeakRef(t) } catch (e) { return null } })(o)")
-
-private fun derefOrNull(r: dynamic): dynamic =
-    js("(function(x){ var v = x.deref(); return v === undefined ? null : v; })(r)")
+    js("(typeof o === 'object' || typeof o === 'function') ? new WeakRef(o) : null")
 
 public actual class WeakRef<T : Any> actual constructor(referred: T) {
 
@@ -24,9 +21,10 @@ public actual class WeakRef<T : Any> actual constructor(referred: T) {
     public actual fun get(): T? {
         if (cleared) return null
         strong?.let { return it }
-        val v: Any? = derefOrNull(ref)
+        // deref() returns undefined after a collection. `== null` is true for undefined too.
+        val value: dynamic = ref.deref()
         @Suppress("UNCHECKED_CAST")
-        return v as T?
+        return if (value == null) null else value as T
     }
 
     public actual fun clear() {
