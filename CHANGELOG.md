@@ -46,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   digits.
 - `Progress.toString()` now prints `Progress(53%)` for a fraction of `0.53f`. Before, a rounding
   error of the product cut some fractions to one percent less.
+- On Node, `Platform.current` now reports the Node version and `process.platform` with
+  `process.arch`, for example `Node v26.11.0 (darwin arm64)`, as the docs say. Before, it
+  reported the values of the global `navigator` object that Node defines since version 21.
 
 ## [0.2.0] - 2026-09-29
 

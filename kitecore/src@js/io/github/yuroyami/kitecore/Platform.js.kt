@@ -9,15 +9,16 @@ internal actual val currentPlatform: Platform = Platform(
     family = PlatformFamily.JS,
 )
 
+// Node defines a global navigator since version 21, so the Node check comes first.
 private fun jsOsVersion(): String = js(
-    """(typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent
-    : (typeof process !== 'undefined' && process.version) ? 'Node ' + process.version
+    """(typeof process !== 'undefined' && process.versions && process.versions.node) ? 'Node ' + process.version
+    : (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent
     : ''"""
 )
 
 private fun jsDeviceModel(): String = js(
-    """(typeof navigator !== 'undefined' && navigator.userAgentData && navigator.userAgentData.platform) ? navigator.userAgentData.platform
+    """(typeof process !== 'undefined' && process.versions && process.versions.node) ? (process.platform + ' ' + process.arch)
+    : (typeof navigator !== 'undefined' && navigator.userAgentData && navigator.userAgentData.platform) ? navigator.userAgentData.platform
     : (typeof navigator !== 'undefined' && navigator.platform) ? navigator.platform
-    : (typeof process !== 'undefined') ? (process.platform + ' ' + process.arch)
     : ''"""
 )
