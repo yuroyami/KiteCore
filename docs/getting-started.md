@@ -4,6 +4,15 @@ Set up KiteCore in a Kotlin Multiplatform project and use its core APIs.
 
 ## Step 1: Add the dependency
 
+Requirements:
+
+| | Minimum |
+| --- | --- |
+| Kotlin, for iOS, macOS, JS and Wasm | 2.5.0 |
+| Kotlin, for JVM and Android | 2.4 |
+| JDK | 11 |
+| Android | `minSdk` 21 |
+
 KiteCore is a single artifact. Its only dependency is kotlinx-coroutines-core,
 which it exposes transitively (`api`), so you do not need to declare coroutines
 yourself.

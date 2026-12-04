@@ -108,6 +108,15 @@ println(Platform.current)   // "Android 15 (API 35) (Google Pixel 8)"
 
 ## Install
 
+Requirements:
+
+| | Minimum |
+| --- | --- |
+| Kotlin, for iOS, macOS, JS and Wasm | 2.5.0 |
+| Kotlin, for JVM and Android | 2.4 |
+| JDK | 11 |
+| Android | `minSdk` 21 |
+
 KiteCore is on Maven Central at `0.2.0`:
 
 ```kotlin
