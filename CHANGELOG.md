@@ -24,8 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   through the module metadata, so `implementation("io.github.yuroyami:kitecore:...")` keeps
   working. Only a direct dependency on `kitecore-wasm-js` must change.
 - The Android classes are now Java 11 bytecode instead of Java 21 bytecode.
-- The JS klib no longer sets `jsOutputName`. In a JS build, the output file of KiteCore no
-  longer starts with `KiteCore-kitecore`.
+- The JS klib no longer sets `jsOutputName`. In a JS build, the output file of KiteCore is now
+  `kotlin_io_github_yuroyami_kitecore.js` instead of a name that starts with `KiteCore-kitecore`.
+- The Android AAR now holds the classes in `libs/kitecore-jvm.jar` instead of `classes.jar`.
+  Android builds, R8 included, read both layouts.
+- In the POM files, `kotlin-stdlib` now has the `runtime` scope instead of `compile`. This only
+  matters for Maven builds.
+- The Android artifact now also depends on `kotlin-stdlib-jdk7` and `kotlin-stdlib-jdk8`. These
+  artifacts are empty since Kotlin 1.8, so the app size does not change.
 - The javadoc jars are empty. The API reference is at
   [yuroyami.github.io/KiteCore/api](https://yuroyami.github.io/KiteCore/api/).
 - The pages of the API reference moved from `api/kitecore/...` to `api/-kite-core/...`. The
