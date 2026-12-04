@@ -57,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transform must depend only on the source values.
 - `SuspendLazy.get()` no longer allocates after the value exists.
 - On JS, a `WeakRef` of a string or a number no longer throws and catches a `TypeError` inside.
+- The docs of `mapState` and `combineStates` now say that the result is KiteCore's own
+  `StateFlow` class, tested with kotlinx-coroutines 1.11.0.
 
 ### Fixed
 

@@ -4,6 +4,7 @@ package io.github.yuroyami.kitecore.flow
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -80,5 +81,84 @@ class StateFlowsTest {
         assertEquals(3, calls)
         repeat(100) { chain.value }
         assertEquals(3, calls)
+    }
+
+    @Test
+    fun mapStateCollectsTheFirstValueAndEachChange() = runTest {
+        val source = MutableStateFlow(1)
+        val doubled = source.mapState { it * 2 }
+        val seen = mutableListOf<Int>()
+        val collector = backgroundScope.launch { doubled.collect { seen += it } }
+        runCurrent()
+        assertEquals(listOf(2), seen)
+        source.value = 3
+        runCurrent()
+        assertEquals(listOf(2, 6), seen)
+        assertTrue(collector.isActive)
+    }
+
+    @Test
+    fun mapStateEmitsNothingForAnEqualResult() = runTest {
+        val source = MutableStateFlow(1)
+        val parity = source.mapState { it % 2 }
+        val seen = mutableListOf<Int>()
+        val collector = backgroundScope.launch { parity.collect { seen += it } }
+        runCurrent()
+        source.value = 3
+        runCurrent()
+        assertEquals(listOf(1), seen)
+        source.value = 4
+        runCurrent()
+        assertEquals(listOf(1, 0), seen)
+        assertTrue(collector.isActive)
+    }
+
+    @Test
+    fun combineStatesCollectsAChangeOfEachSource() = runTest {
+        val a = MutableStateFlow(1)
+        val b = MutableStateFlow(10)
+        val c = MutableStateFlow(100)
+        val d = MutableStateFlow(1000)
+        val two = mutableListOf<Int>()
+        val three = mutableListOf<Int>()
+        val four = mutableListOf<Int>()
+        val collectors = listOf(
+            backgroundScope.launch { combineStates(a, b) { x, y -> x + y }.collect { two += it } },
+            backgroundScope.launch { combineStates(a, b, c) { x, y, z -> x + y + z }.collect { three += it } },
+            backgroundScope.launch { combineStates(a, b, c, d) { x, y, z, w -> x + y + z + w }.collect { four += it } },
+        )
+        runCurrent()
+        assertEquals(listOf(11), two)
+        assertEquals(listOf(111), three)
+        assertEquals(listOf(1111), four)
+        a.value = 2
+        runCurrent()
+        b.value = 20
+        runCurrent()
+        c.value = 200
+        runCurrent()
+        d.value = 2000
+        runCurrent()
+        assertEquals(listOf(11, 12, 22), two)
+        assertEquals(listOf(111, 112, 122, 222), three)
+        assertEquals(listOf(1111, 1112, 1122, 1222, 2222), four)
+        assertTrue(collectors.all { it.isActive })
+    }
+
+    @Test
+    fun combineStatesEmitsNothingForAnEqualResult() = runTest {
+        val a = MutableStateFlow(1)
+        val b = MutableStateFlow(5)
+        val largest = combineStates(a, b) { x, y -> maxOf(x, y) }
+        val seen = mutableListOf<Int>()
+        val collector = backgroundScope.launch { largest.collect { seen += it } }
+        runCurrent()
+        a.value = 2
+        runCurrent()
+        assertEquals(listOf(5), seen)
+        a.value = 7
+        runCurrent()
+        assertEquals(listOf(5, 7), seen)
+        assertTrue(collector.isActive)
     }
 }

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.map
  * - Collectors get a new value only when the result changes by `equals`.
  * - Each collector runs its own copy of the pipeline. When many collectors share a
  *   derived value, use `map(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`.
+ * - The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.11.0.
  *
  * @see combineStates
  */
@@ -62,6 +63,8 @@ public fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> {
  * When many collectors share a derived value, use
  * `combine(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`. There are
  * overloads for three and four sources.
+ *
+ * The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.11.0.
  */
 @Suppress("UNCHECKED_CAST")
 public fun <A, B, R> combineStates(
@@ -104,8 +107,7 @@ public fun <A, B, C, D, R> combineStates(
         pipeline = { derived -> combine(a, b, c, d) { w, x, y, z -> derived.outputFor(arrayOf(w, x, y, z)) } },
     )
 
-// StateFlow inheritance carries @SubclassOptInRequired since coroutines 1.9; the
-// opt-in stays on this private class, matching the module's ProgressFuture precedent.
+// StateFlow needs an opt-in to implement. The opt-in stays on this private class.
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 private class DerivedStateFlow<T>(
     private val sources: Array<StateFlow<*>>,
