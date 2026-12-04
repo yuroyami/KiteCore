@@ -83,8 +83,9 @@ public suspend fun <T> Iterable<T>.parallelForEach(
     require(concurrency >= 1) { "concurrency must be at least 1, was $concurrency" }
     val elements = toList()
     if (concurrency >= elements.size) {
+        // async with awaitAll, so a CancellationException from inside action also fails the call.
         coroutineScope {
-            for (element in elements) launch { action(element) }
+            elements.map { element -> async { action(element) } }.awaitAll()
         }
         return
     }
@@ -102,10 +103,11 @@ private suspend fun forEachIndexConcurrently(count: Int, workers: Int, action: s
                 indexes.close()
             }
         }
-        repeat(workers) {
-            launch {
+        // async with awaitAll, so a CancellationException from inside action also fails the call.
+        List(workers) {
+            async {
                 for (index in indexes) action(index)
             }
-        }
+        }.awaitAll()
     }
 }

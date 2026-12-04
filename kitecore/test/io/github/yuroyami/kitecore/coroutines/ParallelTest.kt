@@ -9,16 +9,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
 class ParallelTest {
@@ -162,5 +167,66 @@ class ParallelTest {
         }
         assertEquals(200, visited.value)
         assertTrue(maxActive.value in 1..3, "maxActive = ${maxActive.value}")
+    }
+
+    @Test
+    fun parallelMapFailsWhenACallTimesOutWithFewWorkers() = runTest {
+        assertFailsFastWithTimeout {
+            listOf(1, 2, 3).parallelMap(concurrency = 2) {
+                if (it == 1) withTimeout(10.milliseconds) { awaitCancellation() } else it
+            }
+        }
+        assertFailsFastWithTimeout {
+            listOf(1, 2).parallelMap(concurrency = 1) {
+                withTimeout(10.milliseconds) { awaitCancellation() }
+            }
+        }
+    }
+
+    @Test
+    fun parallelMapFailsWhenACallTimesOutWithOneCoroutinePerElement() = runTest {
+        assertFailsFastWithTimeout {
+            listOf(1, 2, 3).parallelMap {
+                if (it == 1) withTimeout(10.milliseconds) { awaitCancellation() } else it
+            }
+        }
+    }
+
+    @Test
+    fun parallelForEachFailsWhenACallTimesOutWithFewWorkers() = runTest {
+        assertFailsFastWithTimeout {
+            listOf(1, 2, 3).parallelForEach(concurrency = 2) {
+                if (it == 1) withTimeout(10.milliseconds) { awaitCancellation() }
+            }
+        }
+        assertFailsFastWithTimeout {
+            listOf(1, 2).parallelForEach(concurrency = 1) {
+                withTimeout(10.milliseconds) { awaitCancellation() }
+            }
+        }
+    }
+
+    @Test
+    fun parallelForEachFailsWhenACallTimesOutWithOneCoroutinePerElement() = runTest {
+        var done = 0
+        assertFailsFastWithTimeout {
+            listOf(1, 2).parallelForEach {
+                withTimeout(10.milliseconds) { awaitCancellation() }
+                done++
+            }
+        }
+        assertEquals(0, done)
+    }
+
+    /**
+     * Asserts that [block] throws the TimeoutCancellationException of a call inside it, and that
+     * it does so at once. A call that hangs reaches the guard after 5 s of virtual time instead.
+     */
+    private suspend fun TestScope.assertFailsFastWithTimeout(block: suspend () -> Unit) {
+        val start = currentTime
+        assertFailsWith<TimeoutCancellationException> {
+            withTimeout(5.seconds) { block() }
+        }
+        assertTrue(currentTime - start < 1_000, "the call hung for ${currentTime - start} ms")
     }
 }
