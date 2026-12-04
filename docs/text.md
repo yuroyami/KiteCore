@@ -11,6 +11,9 @@ import io.github.yuroyami.kitecore.text.format
 !!! warning "Do not skip the import"
     Without the import, common code does not compile. JVM code is worse: it compiles
     against the JVM's own `String.format`, which follows the device locale.
+    In a file with the import, `format(Locale, ...)` does not call the JVM function.
+    For a locale, call `java.lang.String.format(locale, pattern, ...)`. On the JVM and
+    Android, such a call does not compile.
 
 ## JVM-style string formatting
 

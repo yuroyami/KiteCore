@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The docs now name the targets that run the tests and the targets that are only compiled.
 - The docs of `PlatformFamily` now say that new entries can be added in a minor release, so a
   `when` on it needs an `else` branch. `OTHER` now means a platform that has no entry of its own.
+- On the JVM and Android, `pattern.format(locale, ...)` in a file that imports KiteCore's
+  `format` no longer compiles. Before, the call treated the `Locale` as the first value. For a
+  locale, call `java.lang.String.format(locale, pattern, ...)`.
 
 ### Fixed
 

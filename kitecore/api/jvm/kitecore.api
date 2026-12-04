@@ -133,6 +133,10 @@ public final class io/github/yuroyami/kitecore/text/FormatterKt {
 	public static final fun format (Lkotlin/jvm/internal/StringCompanionObject;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
 }
 
+public final class io/github/yuroyami/kitecore/text/Formatter_jvmKt {
+	public static final fun format (Ljava/lang/String;Ljava/util/Locale;[Ljava/lang/Object;)Ljava/lang/String;
+}
+
 public final class io/github/yuroyami/kitecore/text/StringFormatException : java/lang/IllegalArgumentException {
 	public fun <init> (Ljava/lang/String;)V
 }

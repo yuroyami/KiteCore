@@ -57,6 +57,9 @@ public class StringFormatException public constructor(message: String) : Illegal
  * - Import `io.github.yuroyami.kitecore.text.format`. Without the import, common code
  *   does not compile, and JVM code silently uses the JVM version, which follows the
  *   device locale.
+ * - In a file with this import, `format(Locale, ...)` does not call the JVM function. For a
+ *   locale, call `java.lang.String.format(locale, pattern, ...)`. On the JVM and Android,
+ *   such a call does not compile.
  * - `%S` and the other upper-case conversions use the Unicode data of the runtime.
  *   A very new character can differ between runtimes.
  *
