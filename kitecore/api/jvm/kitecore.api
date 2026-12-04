@@ -104,6 +104,7 @@ public final class io/github/yuroyami/kitecore/coroutines/SingleFlight {
 	public final fun inFlightKeyCount (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun isInFlight (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun run (Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun run (Lkotlin/jvm/functions/Function1;)Ljava/lang/Void;
 }
 
 public final class io/github/yuroyami/kitecore/coroutines/SuspendLazy {

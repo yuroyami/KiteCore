@@ -113,6 +113,14 @@ public class SingleFlight<K, T> {
         }
     }
 
+    /**
+     * Stops `run { ... }` without a key, which would call the `run` of the standard library and
+     * share nothing. Pass a key: `run(key) { ... }`.
+     */
+    @Deprecated("Pass a key: run(key) { ... }", level = DeprecationLevel.ERROR)
+    public fun <R> run(block: SingleFlight<K, T>.() -> R): Nothing =
+        throw UnsupportedOperationException("SingleFlight.run needs a key")
+
     /** Returns `true` while a flight runs for [key]. The flight can end right after this returns. */
     public suspend fun isInFlight(key: K): Boolean = mapLock.withLock { flights.containsKey(key) }
 

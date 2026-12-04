@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On the JVM and Android, `pattern.format(locale, ...)` in a file that imports KiteCore's
   `format` no longer compiles. Before, the call treated the `Locale` as the first value. For a
   locale, call `java.lang.String.format(locale, pattern, ...)`.
+- `SingleFlight.run { ... }` without a key no longer compiles. Before, it called the `run` of the
+  standard library and shared nothing.
 
 ### Fixed
 
