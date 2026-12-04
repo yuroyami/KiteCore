@@ -77,7 +77,12 @@ public class Progress(fraction: Float?, public val phase: String? = null) {
  *   UI updates, use a `Flow` operator such as `progress.sample(100.milliseconds)`.
  */
 public class ProgressFuture<out T> internal constructor(
-    /** The running operation, for every `Deferred` API that this class does not forward. */
+    /**
+     * The running operation, for every `Deferred` API that this class does not forward.
+     *
+     * On a target with threads, [progress] can reach `1f` a moment after `deferred` completes.
+     * [await] of this class returns only after the bar is at `1f`.
+     */
     public val deferred: Deferred<T>,
     /**
      * The latest [Progress]. In Compose, read it with `progress.collectAsState()`.
@@ -87,9 +92,20 @@ public class ProgressFuture<out T> internal constructor(
      * [await] or [deferred], not from the bar.
      */
     public val progress: StateFlow<Progress>,
+    /** Sets the bar of [asyncWithProgress] to `1f`. A second call does nothing. */
+    private val finishBar: (() -> Unit)? = null,
 ) {
-    /** Waits for the result, like [Deferred.await]. Throws the failure of the operation. */
-    public suspend fun await(): T = deferred.await()
+    /**
+     * Waits for the result, like [Deferred.await]. Throws the failure of the operation.
+     *
+     * When it returns a result of [asyncWithProgress], [progress] is already at `1f`.
+     */
+    public suspend fun await(): T {
+        val result = deferred.await()
+        // The completion handler can still be running on another thread, so finish the bar here too.
+        finishBar?.invoke()
+        return result
+    }
 
     /** Cancels the operation, like [Deferred.cancel]. [progress] keeps its last value. */
     public fun cancel(cause: CancellationException? = null) {
@@ -214,12 +230,14 @@ public fun <T> CoroutineScope.asyncWithProgress(
     val deferred = async(context, start) {
         SliceScope(this, state, base = 0f, width = 1f).block()
     }
+    // A new Snapshot never equals the old one, so a closing write always lands. A report that
+    // read the open snapshot then fails its compare-and-set and sees `closed` on retry.
+    // The completion handler and await() both call finishBar, in any order.
+    val finishBar = { state.update { if (it.closed) it else Snapshot(Progress(1f, it.progress.phase), closed = true) } }
     deferred.invokeOnCompletion { cause ->
-        // A new Snapshot never equals the old one, so this write always lands. A report that
-        // read the open snapshot then fails its compare-and-set and sees `closed` on retry.
-        state.update { Snapshot(if (cause == null) Progress(1f, it.progress.phase) else it.progress, closed = true) }
+        if (cause == null) finishBar() else state.update { if (it.closed) it else Snapshot(it.progress, closed = true) }
     }
-    return ProgressFuture(deferred, state.mapState { it.progress })
+    return ProgressFuture(deferred, state.mapState { it.progress }, finishBar)
 }
 
 /**

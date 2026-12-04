@@ -73,6 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and inside `withContext(NonCancellable)`. Before, these calls waited forever.
 - A late report from another thread can no longer leave the bar of a finished
   `asyncWithProgress` below 100%.
+- When `ProgressFuture.await()` returns a result of `asyncWithProgress`, the bar is at `1f`.
+  Before, on a target with threads, `await()` could return a moment before the bar was full.
 - `String.format` now prints the same digits as `java.util.Formatter` for every power of two
   with `%e`, `%f` and `%g`. Before, 46 powers of two got one more digit and differed in the last
   digits.

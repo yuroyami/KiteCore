@@ -36,10 +36,6 @@ class ProgressFutureJvmTest {
                     // Let a report that is still running finish before the bar is read.
                     val seen = ticks
                     while (ticks < seen + 2) Thread.onSpinWait()
-                    // await() can return before the completion handler of the future runs on
-                    // its own thread, so give the handler a moment to write the final value.
-                    val deadline = System.nanoTime() + 1_000_000_000L
-                    while (future.progress.value.fraction != 1f && System.nanoTime() < deadline) Thread.onSpinWait()
                     if (future.progress.value.fraction != 1f) belowFull++
                 }
             }
@@ -49,5 +45,24 @@ class ProgressFutureJvmTest {
             scope.cancel()
         }
         assertEquals(0, belowFull, "operations that ended below 100%")
+    }
+
+    @Test
+    fun theBarIsFullWhenAwaitReturns() {
+        // await() of the Deferred can return before the completion handler runs on its own thread.
+        val scope = CoroutineScope(Dispatchers.Default)
+        var belowFull = 0
+        try {
+            runBlocking {
+                repeat(30_000) {
+                    val future = scope.asyncWithProgress { report(0.5f) }
+                    future.await()
+                    if (future.progress.value.fraction != 1f) belowFull++
+                }
+            }
+        } finally {
+            scope.cancel()
+        }
+        assertEquals(0, belowFull, "operations below 100% right after await()")
     }
 }

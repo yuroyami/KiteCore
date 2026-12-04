@@ -104,7 +104,7 @@ Apply progress policy with ordinary `Flow` operators, for example `progress.samp
 
 ## Success, failure, and cancellation
 
-- On success, progress completes to `fraction = 1f` automatically, keeping the last phase. A final `report(1f)` is not needed.
+- On success, progress completes to `fraction = 1f` automatically, keeping the last phase. A final `report(1f)` is not needed. `await()` returns after the bar is at `1f`. If you wait on `deferred` directly, the bar can reach `1f` a moment later on a target with threads.
 - On failure or cancellation, progress freezes at the last value reported while the operation was active. Later reports have no effect, including late reports from other threads. Read the outcome from the `Deferred` side (`await()` rethrows, `deferred.isCancelled`), not from the bar.
 - `await()` and `cancel()` work directly on the future. For every other `Deferred` operation, use its `deferred`: `awaitAll(a.deferred, b.deferred)`, `deferred.onAwait` in `select`, or `deferred.invokeOnCompletion`.
 
