@@ -52,6 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `String.format` with `%e`, `%f` and `%g` is faster. It finds the shortest decimal of a double
   with an exact range test instead of parsing up to 16 strings, and `%g` computes it once. The
   output is unchanged.
+- `mapState` and `combineStates` store the result until a source changes. A read without a
+  change, and the other collectors of one change, no longer run the transform again. The
+  transform must depend only on the source values.
 
 ### Fixed
 

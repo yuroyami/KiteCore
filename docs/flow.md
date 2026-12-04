@@ -49,7 +49,11 @@ class CartModel {
 // nothing to cancel.
 ```
 
-The view is not backed by a coroutine: reading `value` applies the transform to the source's current value, and collection maps the source with equality conflation. The transform must be fast and pure, because it runs on every value read and every source emission.
+The view is not backed by a coroutine: reading `value` applies the transform to the source's current value, and collection maps the source with equality conflation.
+
+The transform must depend only on the source values. The result is stored until a source changes, so a read without a change does not run the transform again.
+
+Each collector runs its own copy of the pipeline, and `combineStates` starts one coroutine for each source and collector. When many collectors share a derived value, use `combine(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`.
 
 ### Combine state with combineStates
 
@@ -59,7 +63,7 @@ val canSubmit: StateFlow<Boolean> =
 // Overloads accept 2, 3, or 4 source StateFlows.
 ```
 
-Same contract as `mapState`: no backing coroutine, and the transform must be fast and pure.
+Same contract as `mapState`: no backing coroutine, a transform that depends only on the source values, and a stored result until a source changes.
 
 ## Reference
 

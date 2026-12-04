@@ -2,8 +2,10 @@
 
 package io.github.yuroyami.kitecore.flow
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,16 +29,23 @@ import kotlinx.coroutines.flow.map
  * it, so it needs neither and is never out of date.
  *
  * ### Watch out
- * - [transform] runs on every read of `value` and on every new source value. Keep it
- *   fast, and free of side effects.
+ * - [transform] must depend only on the source value. The result is stored until the
+ *   source changes. Keep [transform] fast, and free of side effects.
  * - Collectors get a new value only when the result changes by `equals`.
+ * - Each collector runs its own copy of the pipeline. When many collectors share a
+ *   derived value, use `map(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`.
  *
  * @see combineStates
  */
-public fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> =
-    DerivedStateFlow(valueOf = { transform(value) }) { collector ->
-        map(transform).distinctUntilChanged().collect(collector)
-    }
+public fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> {
+    val source = this
+    @Suppress("UNCHECKED_CAST")
+    return DerivedStateFlow(
+        sources = arrayOf(source),
+        transform = { inputs -> transform(inputs[0] as T) },
+        pipeline = { derived -> source.map { derived.outputFor(arrayOf(it)) } },
+    )
+}
 
 /**
  * Like [combine][kotlinx.coroutines.flow.combine] for two [StateFlow]s, but the result is
@@ -47,30 +56,41 @@ public fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> =
  *     combineStates(total, balance) { t, b -> b >= t }
  * ```
  *
- * The rules are the same as for [mapState]: [transform] runs on every read, so keep it
- * fast and free of side effects. There are overloads for three and four sources.
+ * The rules are the same as for [mapState]: [transform] must depend only on the source
+ * values, and the result is stored until a source changes. Each collector runs its own copy
+ * of the pipeline, and `combineStates` starts one coroutine for each source and collector.
+ * When many collectors share a derived value, use
+ * `combine(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`. There are
+ * overloads for three and four sources.
  */
+@Suppress("UNCHECKED_CAST")
 public fun <A, B, R> combineStates(
     a: StateFlow<A>,
     b: StateFlow<B>,
     transform: (A, B) -> R,
 ): StateFlow<R> =
-    DerivedStateFlow(valueOf = { transform(a.value, b.value) }) { collector ->
-        combine(a, b, transform).distinctUntilChanged().collect(collector)
-    }
+    DerivedStateFlow(
+        sources = arrayOf(a, b),
+        transform = { inputs -> transform(inputs[0] as A, inputs[1] as B) },
+        pipeline = { derived -> combine(a, b) { x, y -> derived.outputFor(arrayOf(x, y)) } },
+    )
 
 /** The three-source form of [combineStates]. The same rules apply. */
+@Suppress("UNCHECKED_CAST")
 public fun <A, B, C, R> combineStates(
     a: StateFlow<A>,
     b: StateFlow<B>,
     c: StateFlow<C>,
     transform: (A, B, C) -> R,
 ): StateFlow<R> =
-    DerivedStateFlow(valueOf = { transform(a.value, b.value, c.value) }) { collector ->
-        combine(a, b, c, transform).distinctUntilChanged().collect(collector)
-    }
+    DerivedStateFlow(
+        sources = arrayOf(a, b, c),
+        transform = { inputs -> transform(inputs[0] as A, inputs[1] as B, inputs[2] as C) },
+        pipeline = { derived -> combine(a, b, c) { x, y, z -> derived.outputFor(arrayOf(x, y, z)) } },
+    )
 
 /** The four-source form of [combineStates]. The same rules apply. */
+@Suppress("UNCHECKED_CAST")
 public fun <A, B, C, D, R> combineStates(
     a: StateFlow<A>,
     b: StateFlow<B>,
@@ -78,21 +98,46 @@ public fun <A, B, C, D, R> combineStates(
     d: StateFlow<D>,
     transform: (A, B, C, D) -> R,
 ): StateFlow<R> =
-    DerivedStateFlow(valueOf = { transform(a.value, b.value, c.value, d.value) }) { collector ->
-        combine(a, b, c, d, transform).distinctUntilChanged().collect(collector)
-    }
+    DerivedStateFlow(
+        sources = arrayOf(a, b, c, d),
+        transform = { inputs -> transform(inputs[0] as A, inputs[1] as B, inputs[2] as C, inputs[3] as D) },
+        pipeline = { derived -> combine(a, b, c, d) { w, x, y, z -> derived.outputFor(arrayOf(w, x, y, z)) } },
+    )
 
 // StateFlow inheritance carries @SubclassOptInRequired since coroutines 1.9; the
 // opt-in stays on this private class, matching the module's ProgressFuture precedent.
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 private class DerivedStateFlow<T>(
-    private val valueOf: () -> T,
-    private val collectImpl: suspend (FlowCollector<T>) -> Unit,
+    private val sources: Array<StateFlow<*>>,
+    private val transform: (Array<Any?>) -> T,
+    // Builds the source flow of one collector. It sends each new input through outputFor.
+    private val pipeline: (DerivedStateFlow<T>) -> Flow<T>,
 ) : StateFlow<T> {
-    override val value: T get() = valueOf()
+
+    /** The last inputs and the output that [transform] made from them. */
+    private class Memo<T>(val inputs: Array<Any?>, val output: T)
+
+    @Volatile
+    private var memo: Memo<T>? = null
+
+    /**
+     * Returns the stored output when every input is the same instance as last time, else runs
+     * [transform]. A race can run it twice for one change, which is safe for a pure transform.
+     */
+    fun outputFor(inputs: Array<Any?>): T {
+        val last = memo
+        if (last != null && last.inputs.size == inputs.size && inputs.indices.all { last.inputs[it] === inputs[it] }) {
+            return last.output
+        }
+        val output = transform(inputs)
+        memo = Memo(inputs, output)
+        return output
+    }
+
+    override val value: T get() = outputFor(Array(sources.size) { sources[it].value })
     override val replayCache: List<T> get() = listOf(value)
     override suspend fun collect(collector: FlowCollector<T>): Nothing {
-        collectImpl(collector)
+        pipeline(this).distinctUntilChanged().collect(collector)
         awaitCancellation()
     }
 }

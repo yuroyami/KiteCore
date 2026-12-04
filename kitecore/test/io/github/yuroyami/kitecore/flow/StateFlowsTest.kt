@@ -4,9 +4,13 @@ package io.github.yuroyami.kitecore.flow
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StateFlowsTest {
 
     @Test
@@ -30,5 +34,51 @@ class StateFlowsTest {
         assertEquals(1111, combineStates(a, b, c, d) { x, y, z, w -> x + y + z + w }.value)
         a.value = 2
         assertEquals(12, combineStates(a, b) { x, y -> x + y }.value)
+    }
+
+    @Test
+    fun mapStateRunsTheTransformOncePerChange() = runTest {
+        var calls = 0
+        val source = MutableStateFlow(0)
+        val doubled = source.mapState { calls++; it * 2 }
+
+        repeat(1000) { doubled.value }
+        assertEquals(1, calls)
+
+        repeat(5) { backgroundScope.launch { doubled.collect { } } }
+        runCurrent()
+        assertEquals(1, calls)
+        repeat(10) {
+            source.value = it + 1
+            runCurrent()
+        }
+        assertEquals(11, calls)
+    }
+
+    @Test
+    fun combineStatesRunsTheTransformOncePerChange() = runTest {
+        var calls = 0
+        val a = MutableStateFlow(1)
+        val b = MutableStateFlow(10)
+        val sum = combineStates(a, b) { x, y -> calls++; x + y }
+        repeat(3) { backgroundScope.launch { sum.collect { } } }
+        runCurrent()
+        assertEquals(1, calls)
+        a.value = 2
+        runCurrent()
+        assertEquals(2, calls)
+        repeat(100) { assertEquals(12, sum.value) }
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun aChainOfMapStateReadsWithoutRunningTheTransforms() = runTest {
+        var calls = 0
+        val source = MutableStateFlow(1)
+        val chain = source.mapState { calls++; it + 1 }.mapState { calls++; it + 1 }.mapState { calls++; it + 1 }
+        assertEquals(4, chain.value)
+        assertEquals(3, calls)
+        repeat(100) { chain.value }
+        assertEquals(3, calls)
     }
 }
