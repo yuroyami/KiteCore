@@ -62,6 +62,8 @@ public class StringFormatException public constructor(message: String) : Illegal
  *   such a call does not compile.
  * - `%S` and the other upper-case conversions use the Unicode data of the runtime.
  *   A very new character can differ between runtimes.
+ * - `%e`, `%f` and `%g` cost several times more than on the JVM. In a hot path, such as
+ *   once per frame, format once and keep the text.
  *
  * @receiver the pattern, in `java.util.Formatter` syntax.
  * @param args the values for the conversions, in order.
