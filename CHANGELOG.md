@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one coroutine per element, so memory grows with the input. Pass a limit for large inputs.
 - The docs of `mapAsync` now say that a failure in the upstream fails the flow after the results
   of the earlier values, as with `map`. Only a failure in `transform` cancels the running calls.
+- The docs of `String.format` now name `java.util.Formatter` of JDK 21 and later as the
+  reference. On older JDKs and on Android, the formatter of the platform can differ in the last
+  digits of rare floating-point values.
 
 ### Fixed
 

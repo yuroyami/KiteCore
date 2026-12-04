@@ -18,8 +18,10 @@ public class StringFormatException public constructor(message: String) : Illegal
 /**
  * Formats [args] into this pattern, with Java's `String.format` syntax, on every target.
  *
- * The output is the output of `java.util.Formatter` with `Locale.ROOT`: `.` as the
- * decimal point, `,` for grouping, and never the device locale.
+ * The output is the output of `java.util.Formatter` of JDK 21 and later with
+ * `Locale.ROOT`: `.` as the decimal point, `,` for grouping, and never the device locale.
+ * On older JDKs and on Android, the formatter of the platform can differ from KiteCore
+ * in the last digits of rare floating-point values.
  *
  * ### Example
  * ```kotlin

@@ -64,7 +64,7 @@ The platform, the OS version and the device model, such as `iOS 18.2 (iPhone16,1
 <td width="33%" valign="top">
 
 **`String.format`**<br>
-Java's format syntax in common code. The output is the same as the JVM formatter's, on every target.
+Java's format syntax in common code. The output is the same as that of `java.util.Formatter` of JDK 21 and later, on every target.
 
 </td>
 <td width="33%" valign="top">
@@ -230,6 +230,7 @@ String.format("%2\$s: %1\$08X", 255, "mask")            // "mask: 000000FF"
 The syntax is the syntax of `java.util.Formatter`, with flags, width, precision, argument
 indexes and the numeric conversions. The output does not depend on the device locale. A bad
 pattern throws `StringFormatException`. Date and time conversions (`%t`) are not supported.
+The reference is `java.util.Formatter` of JDK 21 and later. On older JDKs and on Android, the formatter of the platform can differ from KiteCore in the last digits of rare floating-point values.
 
 ### Retry, run in parallel and share work
 

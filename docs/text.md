@@ -1,6 +1,6 @@
 # String formatting
 
-A portable, JVM-style `String.format` for common code, from the `io.github.yuroyami.kitecore.text` package. Each snippet is copy-pasteable and shows the expected value in a comment.
+A portable, JVM-style `String.format` for common code, from the `io.github.yuroyami.kitecore.text` package. The output matches `java.util.Formatter` of JDK 21 and later. On older JDKs and on Android, the formatter of the platform can differ from KiteCore in the last digits of rare floating-point values. Each snippet is copy-pasteable and shows the expected value in a comment.
 
 One import brings in both call shapes:
 
