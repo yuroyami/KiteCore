@@ -3,10 +3,10 @@
 package io.github.yuroyami.kitecore.coroutines
 
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
  */
 public class SingleFlight<K, T> {
 
-    private class Flight<T>(val owner: Job?) {
+    private class Flight<T> {
         val outcome = CompletableDeferred<Result<T>>()
     }
 
@@ -69,18 +69,16 @@ public class SingleFlight<K, T> {
      *   [run] with an equal key. That call would wait for itself forever.
      */
     public suspend fun run(key: K, block: suspend () -> T): T {
-        val caller = currentCoroutineContext()[Job]
         while (true) {
             var owner = false
             val flight = mapLock.withLock {
                 flights.getOrPut(key) {
                     owner = true
-                    Flight(caller)
+                    Flight()
                 }
             }
             if (owner) return execute(key, flight, block)
-            val flightOwner = flight.owner
-            check(caller == null || flightOwner == null || !caller.isSameOrDescendantOf(flightOwner)) {
+            check(!isInsideBlockOf(flight)) {
                 "SingleFlight.run was called for key $key from inside its own block, so it would wait for itself forever."
             }
             val outcome = try {
@@ -97,7 +95,7 @@ public class SingleFlight<K, T> {
     private suspend fun execute(key: K, flight: Flight<T>, block: suspend () -> T): T {
         try {
             val outcome = try {
-                Result.success(block())
+                Result.success(runMarked(flight, block))
             } catch (cause: Throwable) {
                 Result.failure(cause)
             }
@@ -147,9 +145,6 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
     @Volatile
     private var stored: Any? = UninitializedValue
 
-    @Volatile
-    private var initializingJob: Job? = null
-
     /** `true` after the initializer succeeded. */
     public val isInitialized: Boolean get() = stored !== UninitializedValue
 
@@ -183,9 +178,7 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
             @Suppress("UNCHECKED_CAST")
             return fast as T
         }
-        val caller = currentCoroutineContext()[Job]
-        val initializing = initializingJob
-        check(caller == null || initializing == null || !caller.isSameOrDescendantOf(initializing)) {
+        check(!isInsideBlockOf(this)) {
             "SuspendLazy.get() was called from inside its own initializer, so it would wait for itself forever."
         }
         lock.withLock {
@@ -195,15 +188,10 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
                 return seen as T
             }
             val initialize = checkNotNull(initializer) { "initializer is absent before initialization" }
-            initializingJob = caller
-            try {
-                val value = initialize()
-                stored = value
-                initializer = null
-                return value
-            } finally {
-                initializingJob = null
-            }
+            val value = runMarked(this, initialize)
+            stored = value
+            initializer = null
+            return value
         }
     }
 }
@@ -230,13 +218,27 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
  */
 public fun <T> suspendLazy(initializer: suspend () -> T): SuspendLazy<T> = SuspendLazy(initializer)
 
-// Job.parent is experimental; it is only read here, to detect a call that would wait for itself.
-@OptIn(ExperimentalCoroutinesApi::class)
-private fun Job.isSameOrDescendantOf(ancestor: Job): Boolean {
-    var job: Job? = this
-    while (job != null) {
-        if (job === ancestor) return true
-        job = job.parent
+/**
+ * Marks the coroutines that run a block: a flight of [SingleFlight], or the initializer of
+ * [SuspendLazy]. Only coroutines that the block starts inherit it, and it needs no [kotlinx.coroutines.Job].
+ */
+private class RunningMarker(val token: Any, val outer: RunningMarker?) :
+    AbstractCoroutineContextElement(RunningMarker) {
+    companion object Key : CoroutineContext.Key<RunningMarker>
+}
+
+/** Returns `true` when the caller runs inside the block that [token] names, so a wait for it never ends. */
+private suspend fun isInsideBlockOf(token: Any): Boolean {
+    var marker = currentCoroutineContext()[RunningMarker]
+    while (marker != null) {
+        if (marker.token === token) return true
+        marker = marker.outer
     }
     return false
+}
+
+/** Runs [block] with a [RunningMarker] for [token]. The dispatcher stays the same, so nothing is dispatched. */
+private suspend fun <T> runMarked(token: Any, block: suspend () -> T): T {
+    val outer = currentCoroutineContext()[RunningMarker]
+    return withContext(RunningMarker(token, outer)) { block() }
 }

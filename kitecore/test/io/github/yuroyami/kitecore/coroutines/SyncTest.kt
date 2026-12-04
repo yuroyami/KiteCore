@@ -4,11 +4,15 @@
 
 package io.github.yuroyami.kitecore.coroutines
 
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -17,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -338,5 +343,79 @@ class SyncTest {
         }
         assertTrue(values.all { it == "value" })
         assertEquals(1, initializations.value)
+    }
+
+    @Test
+    fun suspendLazyLetsAChildWaitBesideItsParent() = runTest {
+        var initializations = 0
+        val lazyValue = suspendLazy { initializations++; delay(100); 7 }
+        val sum = coroutineScope {
+            val child = async { lazyValue.get() }
+            lazyValue.get() + child.await()
+        }
+        assertEquals(14, sum)
+        assertEquals(1, initializations)
+    }
+
+    @Test
+    fun suspendLazyLetsAnEarlierChildWaitForItsParent() = runTest {
+        val lazyValue = suspendLazy { delay(100); 7 }
+        val sum = coroutineScope {
+            val child = async { delay(10); lazyValue.get() }
+            lazyValue.get() + child.await()
+        }
+        assertEquals(14, sum)
+    }
+
+    @Test
+    fun suspendLazyRejectsAReentrantGetWithoutAJob() {
+        lateinit var lazyValue: SuspendLazy<Int>
+        lazyValue = suspendLazy { lazyValue.get() }
+        var result: Result<Int>? = null
+        suspend { lazyValue.get() }.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+        assertIs<IllegalStateException>(assertNotNull(result, "get() waits for itself").exceptionOrNull())
+    }
+
+    @Test
+    fun suspendLazyRejectsAReentrantGetInsideNonCancellable() = runTest {
+        lateinit var lazyValue: SuspendLazy<Int>
+        lazyValue = suspendLazy { withContext(NonCancellable) { lazyValue.get() } }
+        val failure = assertFailsWith<IllegalStateException> {
+            withTimeout(5.seconds) { lazyValue.get() }
+        }
+        assertFalse(failure is CancellationException, "expected a fast failure, got $failure")
+    }
+
+    @Test
+    fun singleFlightLetsAChildJoinBesideItsParent() = runTest {
+        val flights = SingleFlight<String, Int>()
+        var executions = 0
+        val sum = coroutineScope {
+            val child = async { flights.run("k") { executions++; delay(100); 1 } }
+            flights.run("k") { executions++; delay(100); 1 } + child.await()
+        }
+        assertEquals(2, sum)
+        assertEquals(1, executions)
+    }
+
+    @Test
+    fun singleFlightRejectsAReentrantCallWithoutAJob() {
+        val flights = SingleFlight<String, Int>()
+        var result: Result<Int>? = null
+        suspend { flights.run("k") { flights.run("k") { 1 } } }
+            .startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+        assertIs<IllegalStateException>(assertNotNull(result, "run waits for itself").exceptionOrNull())
+    }
+
+    @Test
+    fun singleFlightRejectsAReentrantCallInsideNonCancellable() = runTest {
+        val flights = SingleFlight<String, Int>()
+        val failure = assertFailsWith<IllegalStateException> {
+            withTimeout(5.seconds) {
+                flights.run("k") { withContext(NonCancellable) { flights.run("k") { 1 } } }
+            }
+        }
+        assertFalse(failure is CancellationException, "expected a fast failure, got $failure")
+        assertEquals(0, flights.inFlightKeyCount())
     }
 }

@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `parallelMap` and `parallelForEach` now fail with the `TimeoutCancellationException` of a
   `withTimeout` inside the block. Before, the call could hang, return a list with `null` in it,
   or skip elements and return normally.
+- `SingleFlight.run` and `SuspendLazy.get` no longer reject a call from a child coroutine of the
+  caller that is not inside the block. Such a call now waits for the result. A real call from
+  inside the block now fails with `IllegalStateException` also without a `Job` in the context
+  and inside `withContext(NonCancellable)`. Before, these calls waited forever.
 
 ## [0.2.0] - 2026-09-29
 
