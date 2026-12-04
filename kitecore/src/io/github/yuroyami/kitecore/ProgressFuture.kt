@@ -47,7 +47,9 @@ public class Progress(fraction: Float?, public val phase: String? = null) {
     override fun hashCode(): Int = 31 * (fraction?.hashCode() ?: 0) + (phase?.hashCode() ?: 0)
 
     override fun toString(): String {
-        val f = fraction?.let { "${(it * 100).toInt()}%" } ?: "indeterminate"
+        // The offset repairs the rounding error of the product (0.53f * 100 is 52.999996). The
+        // result is still cut, not rounded, so 0.999f stays 99%.
+        val f = fraction?.let { "${(it * 100f + 0.0001f).toInt()}%" } ?: "indeterminate"
         return if (phase == null) "Progress($f)" else "Progress($f, $phase)"
     }
 }

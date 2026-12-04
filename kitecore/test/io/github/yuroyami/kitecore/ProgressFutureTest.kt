@@ -204,4 +204,13 @@ class ProgressFutureTest {
         val b = asyncWithProgress { 2 }
         assertEquals(listOf(1, 2), awaitAll(a.deferred, b.deferred))
     }
+
+    @Test
+    fun to_string_prints_the_percent_of_the_fraction() {
+        for (percent in listOf(29, 53, 57, 58, 59)) {
+            assertEquals("Progress($percent%)", Progress(percent / 100f).toString())
+        }
+        assertEquals("Progress(99%)", Progress(0.999f).toString())
+        assertEquals("Progress(100%)", Progress(1f).toString())
+    }
 }

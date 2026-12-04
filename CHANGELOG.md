@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `String.format` now prints the same digits as `java.util.Formatter` for every power of two
   with `%e`, `%f` and `%g`. Before, 46 powers of two got one more digit and differed in the last
   digits.
+- `Progress.toString()` now prints `Progress(53%)` for a fraction of `0.53f`. Before, a rounding
+  error of the product cut some fractions to one percent less.
 
 ## [0.2.0] - 2026-09-29
 
