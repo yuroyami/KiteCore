@@ -30,7 +30,7 @@ userIds.asFlow()
 // Up to 4 fetches run at once; results arrive in userIds order.
 ```
 
-A result is emitted only after the results of all earlier values have been emitted, so one slow transform delays later results. The upstream is collected only while permits are available, which bounds memory at `concurrency` pending results. A failure in the transform or the upstream cancels all in-flight work and fails the flow.
+A result is emitted only after the results of all earlier values have been emitted, so one slow transform delays later results. The upstream is collected only while permits are available, which bounds memory at `concurrency` pending results. A failure in the transform cancels the running calls, and the flow fails with that exception. A failure in the upstream fails the flow after the results of the earlier values, as with `map`.
 
 ## StateFlow utilities
 

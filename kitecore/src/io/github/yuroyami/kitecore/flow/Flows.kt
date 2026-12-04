@@ -80,8 +80,9 @@ public fun <T> Flow<T>.throttleFirst(window: Duration): Flow<T> {
  * ### How it runs
  * - `mapAsync` reads the next upstream value only when fewer than [concurrency] calls
  *   are waiting. So at most [concurrency] results are in memory.
- * - A failure in [transform] or in the upstream cancels all running calls, and the
- *   flow fails with that exception.
+ * - A failure in [transform] cancels the running calls, and the flow fails with that
+ *   exception. A failure in the upstream fails the flow after the results of the earlier
+ *   values, as with `map`.
  *
  * @param concurrency the largest number of calls that run at the same time. At least 1.
  * @throws IllegalArgumentException if [concurrency] is less than 1.

@@ -133,4 +133,18 @@ class FlowsTest {
         assertEquals(1, first)
         assertEquals(2, cancelled)
     }
+
+    @Test
+    fun mapAsyncDeliversTheEarlierResultsBeforeAnUpstreamFailure() = runTest {
+        val out = ArrayList<Int>()
+        val failure = assertFailsWith<IllegalStateException> {
+            flow {
+                emit(1)
+                emit(2)
+                throw IllegalStateException("up")
+            }.mapAsync(4) { delay(100); it }.collect { out.add(it) }
+        }
+        assertEquals("up", failure.message)
+        assertEquals(listOf(1, 2), out)
+    }
 }

@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calling thread.
 - The docs of `parallelMap` and `parallelForEach` now say that the default `concurrency` starts
   one coroutine per element, so memory grows with the input. Pass a limit for large inputs.
+- The docs of `mapAsync` now say that a failure in the upstream fails the flow after the results
+  of the earlier values, as with `map`. Only a failure in `transform` cancels the running calls.
 
 ### Fixed
 
