@@ -91,6 +91,8 @@ public suspend fun <T> retryWithBackoff(
  * coroutine then keeps running after its scope was cancelled, for example on a screen
  * that the user already left. `runCatchingCancellable` throws that cancellation on.
  *
+ * It is not an inline function, so the block cannot `return` from the enclosing function.
+ *
  * ### Cancellation
  * - When the caller is cancelled, the cancellation is thrown, even when [block]
  *   turned it into another exception.

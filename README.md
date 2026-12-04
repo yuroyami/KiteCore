@@ -206,7 +206,8 @@ val ref = WeakRef(bitmap)
 ref.get()   // null after the garbage collector takes the bitmap
 ```
 
-The JVM, Android, Apple and JS (ES2021 and later) hold the object weakly. Wasm has no
+The JVM, Android, Apple and JS (ES2021 and later) hold the object weakly. On JS, strings and
+numbers are held strongly. Wasm has no
 weak reference, so there `WeakRef` holds the object strongly and `WeakRef.isWeakSupported`
 is `false`.
 
@@ -308,7 +309,7 @@ read it.
 | Topic | What to expect |
 | --- | --- |
 | `ioDispatcher` on the web | The block runs on the calling thread. No dispatcher can run Kotlin code in a Web Worker. |
-| `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. Check `WeakRef.isWeakSupported`. |
+| `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. On JS, strings and numbers are held strongly. Check `WeakRef.isWeakSupported`. |
 | `Platform` | The strings come from the host and can be empty. Do not parse them for version checks. |
 | `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. |
 | API stability | Explicit API mode and a committed ABI dump make every signature change visible. They do not make the API stable before 1.0. |

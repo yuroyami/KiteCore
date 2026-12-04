@@ -35,8 +35,10 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
 
 1. Set `settings.publishing.version` in `kitecore/module.yaml`.
 2. Run `./kotlin do updateVersion`. It writes the same version into `KiteCore.VERSION`.
-3. Run `./kotlin check`.
-4. Commit the change and tag the commit as `v<version>`. Pushing the tag starts the Release
+3. Update the version in `README.md`, `docs/index.md` and `docs/getting-started.md`, and turn the
+   Unreleased heading of the changelog into the version.
+4. Run `./kotlin check`.
+5. Commit the change and tag the commit as `v<version>`. Pushing the tag starts the Release
    workflow, which publishes to Maven Central.
 
 To publish from your own machine instead, set these four environment variables and run

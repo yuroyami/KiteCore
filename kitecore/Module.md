@@ -2,8 +2,8 @@
 
 Runtime utilities for Kotlin Multiplatform, for the pieces that `commonMain` does not have.
 
-KiteCore has four platform primitives (`ioDispatcher`, `asyncWithProgress`, `WeakRef` and
-`Platform`), a portable `String.format`, and a short list of coroutine and Flow helpers.
+KiteCore has three platform primitives (`ioDispatcher`, `WeakRef` and `Platform`), a portable
+`String.format`, and a short list of coroutine and Flow helpers, such as `asyncWithProgress`.
 Its only dependency is `kotlinx-coroutines-core`. It runs on Android, the JVM, iOS, macOS,
 JS and Wasm.
 
@@ -19,7 +19,9 @@ JS and Wasm.
 
 # Package io.github.yuroyami.kitecore
 
-The platform primitives: each one gives common code something that only some targets have.
+The three platform primitives, `ioDispatcher`, `WeakRef` and `Platform`: each one gives common
+code something that only some targets have. The package also holds `asyncWithProgress`, a
+coroutine helper in common code.
 
 Start here:
 

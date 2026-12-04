@@ -8,7 +8,7 @@ package io.github.yuroyami.kitecore
 /** Build facts about the KiteCore library. */
 public object KiteCore {
     /**
-     * The KiteCore version that your code was compiled against, such as `"0.2.0"`.
+     * The KiteCore version that your code was compiled against, such as `"1.2.3"`.
      *
      * It is a `const`, so the compiler copies the value into your code.
      */
