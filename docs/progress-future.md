@@ -23,7 +23,7 @@ val doc = opening.await()
 
 `report(fraction, phase)` takes a fraction in `0..1`, or `null` for indeterminate. It never throws: an out-of-range fraction is clamped, and `NaN` becomes indeterminate. It may be called from any thread. Prefer coarse units such as per page or per percent over per byte, since each distinct report allocates and wakes collectors.
 
-Phase labels are sticky. A non-null `phase` updates the scope's label, and later reports without one keep it, so a stage's label does not need re-passing on every fraction tick. Update phases from the job's own flow, not from concurrent children.
+Phase labels are sticky. A non-null `phase` updates the label of the bar, and later reports without one keep it, so a stage's label does not need re-passing on every fraction tick. Update phases from the job's own flow, not from concurrent children.
 
 ## Divide the bar into slices
 

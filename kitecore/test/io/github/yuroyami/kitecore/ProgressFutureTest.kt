@@ -214,6 +214,7 @@ class ProgressFutureTest {
             assertEquals("Progress($percent%)", Progress(percent / 100f).toString())
         }
         assertEquals("Progress(99%)", Progress(0.999f).toString())
+        assertEquals("Progress(99%)", Progress(0.999999f).toString())
         assertEquals("Progress(100%)", Progress(1f).toString())
     }
 
@@ -232,5 +233,52 @@ class ProgressFutureTest {
         assertEquals("x", f.await())
         assertTrue(ran)
         assertEquals(1f, f.progress.value.fraction)
+    }
+
+    // Runs [steps] in an asyncWithProgress block and returns the bar while the block still runs.
+    private suspend fun kotlinx.coroutines.CoroutineScope.barAfter(steps: ProgressScope.() -> Unit): Progress {
+        val reached = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val future = asyncWithProgress {
+            steps()
+            reached.complete(Unit)
+            gate.await()
+        }
+        reached.await()
+        val bar = future.progress.value
+        gate.complete(Unit)
+        future.await()
+        return bar
+    }
+
+    @Test
+    fun an_unnamed_slice_keeps_the_label_of_the_bar() = runTest {
+        val bar = barAfter {
+            slice(0.4f, "parsing").report(1f)
+            slice(0.6f).report(0.5f)
+        }
+        assertEquals(Progress(0.7f, "parsing").toString(), bar.toString())
+        assertEquals("parsing", bar.phase)
+    }
+
+    @Test
+    fun a_parent_report_after_a_named_slice_keeps_the_label_of_the_slice() = runTest {
+        val bar = barAfter {
+            report(0f, "init")
+            slice(0.5f, "parsing").report(1f)
+            report(0.8f)
+        }
+        assertEquals("parsing", bar.phase)
+    }
+
+    @Test
+    fun an_unnamed_slice_keeps_a_label_reported_inside_the_slice_before() = runTest {
+        val bar = barAfter {
+            val a = slice(0.5f, "parsing")
+            a.report(0.5f, "sub-parse")
+            a.report(1f)
+            slice(0.5f).report(0.2f)
+        }
+        assertEquals("sub-parse", bar.phase)
     }
 }

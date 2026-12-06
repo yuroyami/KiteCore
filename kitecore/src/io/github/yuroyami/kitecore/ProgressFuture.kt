@@ -49,7 +49,8 @@ public class Progress(fraction: Float?, public val phase: String? = null) {
     override fun toString(): String {
         // The offset repairs the rounding error of the product (0.53f * 100 is 52.999996). The
         // result is still cut, not rounded, so 0.999f stays 99%.
-        val f = fraction?.let { "${(it * 100f + 0.0001f).toInt()}%" } ?: "indeterminate"
+        // Below 1f the text stops at 99%, so a bar never reads 100% before the work is done.
+        val f = fraction?.let { "${(it * 100f + 0.0001f).toInt().let { p -> if (it < 1f) minOf(p, 99) else p }}%" } ?: "indeterminate"
         return if (phase == null) "Progress($f)" else "Progress($f, $phase)"
     }
 }
@@ -284,27 +285,26 @@ private class SliceScope(
     private val state: MutableStateFlow<Snapshot>,
     private val base: Float,
     private val width: Float,
-    initialPhase: String? = null,
 ) : ProgressScope, CoroutineScope by scope {
 
     // Reports stop once the job is no longer active: progress freezes on failure or
     // cancellation, and a late report cannot overwrite the final value.
     private val job: Job? = scope.coroutineContext[Job]
 
-    // Sticky label: a report with a non-null phase updates it, reports without a
-    // phase keep it. The contract confines phase changes to the job's own flow, so
-    // concurrent reports race only on which label sticks and never crash.
-    private var currentPhase: String? = initialPhase
-
     private var cursor = 0f
 
     override fun report(fraction: Float?, phase: String?) {
-        if (phase != null) currentPhase = phase
         // Constructor clamps to 0..1 and maps NaN to indeterminate.
-        val next = Progress(fraction?.let { base + it.coerceIn(0f, 1f) * width }, currentPhase)
+        val barFraction = fraction?.let { base + it.coerceIn(0f, 1f) * width }
         // The checks run inside the update loop, so a report that races the completion
-        // handler either lands before it or is dropped.
-        state.update { current -> if (current.closed || job?.isActive == false) current else Snapshot(next, closed = false) }
+        // handler either lands before it or is dropped. The bar has one sticky label:
+        // a report without a phase keeps the label that the bar shows now.
+        state.update { current ->
+            if (current.closed || job?.isActive == false) return@update current
+            val next = Progress(barFraction, phase ?: current.progress.phase)
+            // An equal report keeps the snapshot, so nothing downstream wakes up.
+            if (next == current.progress) current else Snapshot(next, closed = false)
+        }
     }
 
     override fun report(done: Long, total: Long, phase: String?) {
@@ -315,9 +315,9 @@ private class SliceScope(
         // Float drift can leave the remainder microscopically negative.
         val available = (1f - cursor).coerceAtLeast(0f)
         val w = if (weight.isNaN()) 0f else weight.coerceIn(0f, available)
-        val child = SliceScope(this, state, base + cursor * width, w * width, phase ?: currentPhase)
+        val child = SliceScope(this, state, base + cursor * width, w * width)
         cursor += w
-        if (phase != null) child.report(0f)
+        if (phase != null) child.report(0f, phase)
         return child
     }
 }
