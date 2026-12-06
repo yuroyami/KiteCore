@@ -13,7 +13,8 @@ import io.github.yuroyami.kitecore.text.format
     against the JVM's own `String.format`, which follows the device locale.
     In a file with the import, `format(Locale, ...)` does not call the JVM function.
     For a locale, call `java.lang.String.format(locale, pattern, ...)`. On the JVM and
-    Android, such a call does not compile.
+    Android, such a call does not compile. A `Locale?` argument still compiles and prints
+    as the first value.
 
 ## JVM-style string formatting
 

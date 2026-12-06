@@ -25,7 +25,7 @@ val user = retryWithBackoff(
 // Every pause is capped at maxDelay.
 ```
 
-The first pause is `initialDelay`; every following pause is the previous one multiplied by `factor` and capped at `maxDelay`. A failure that `retryIf` rejects, and the failure of the final attempt, are rethrown unchanged. For a fixed pause between attempts, pass `factor = 1.0`.
+The first pause is `initialDelay`, which must be zero or more and finite; every following pause is the previous one multiplied by `factor` and capped at `maxDelay`. A failure that `retryIf` rejects, and the failure of the final attempt, are rethrown unchanged. For a fixed pause between attempts, pass `factor = 1.0`.
 
 Cancelling the caller stops the retries at once. That cancellation is never retried and never passed to `retryIf`. A timeout inside the block is different: it is an ordinary failure, so a per-attempt timeout is retried.
 

@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
 ### Changed
 
 - `asyncWithProgress`: a label belongs to the whole bar now, not to one slice. A slice without
   a label keeps the label of the bar, so the bar no longer shows no label after a named slice.
 - `Progress.toString()` shows 100% only for a fraction of exactly 1. A fraction such as
   0.999999 shows 99%.
-- `retry` rejects an infinite `initialDelay` with an `IllegalArgumentException`.
+- `retryWithBackoff` rejects an infinite `initialDelay` with an `IllegalArgumentException`.
 
 ### Fixed
 

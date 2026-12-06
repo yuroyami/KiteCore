@@ -21,7 +21,7 @@ yourself.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:kitecore:0.3.0")
+            implementation("io.github.yuroyami:kitecore:0.3.1")
         }
     }
 }
@@ -31,7 +31,7 @@ With the [Kotlin Toolchain](https://kotlin-toolchain.org), add it to `module.yam
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecore:0.3.0
+  - io.github.yuroyami:kitecore:0.3.1
 ```
 
 Supported targets: Android (minSdk 21), `jvm`, `iosArm64`, `iosSimulatorArm64`,

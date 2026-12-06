@@ -23,7 +23,7 @@ val doc = opening.await()
 
 `report(fraction, phase)` takes a fraction in `0..1`, or `null` for indeterminate. It never throws: an out-of-range fraction is clamped, and `NaN` becomes indeterminate. It may be called from any thread. Prefer coarse units such as per page or per percent over per byte, since each distinct report allocates and wakes collectors.
 
-Phase labels are sticky. A non-null `phase` updates the label of the bar, and later reports without one keep it, so a stage's label does not need re-passing on every fraction tick. Update phases from the job's own flow, not from concurrent children.
+Phase labels are sticky. A non-null `phase` updates the label of the bar, and later reports without one keep it, so a stage's label does not need re-passing on every fraction tick. The bar has one label, not one per slice: a label set inside a slice stays after the slice, until a report names a new phase. Update phases from the job's own flow, not from concurrent children.
 
 ## Divide the bar into slices
 
@@ -49,7 +49,7 @@ Slice rules:
 - Take each slice when its step starts, not all slices up front. A named slice reports `0f` at once, so slices taken up front make the bar jump to the last slice and then back.
 - Call `slice` sequentially from the job's own flow. Slices are windows allocated left to right, not a concurrent tree.
 - Weights are fractions of the current window and should sum to at most 1. A weight beyond the remaining window is clamped.
-- A named slice reports `0f` immediately, so the bar shows the new phase at its start. An unnamed slice inherits the current label.
+- A named slice reports `0f` immediately, so the bar shows the new phase at its start. An unnamed slice keeps the label that the bar shows.
 
 ## Count parallel work
 
