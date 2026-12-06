@@ -291,24 +291,24 @@ class SyncTest {
     fun singleFlightHoldsUpUnderRealThreads() = runTest {
         val flight = SingleFlight<Int, Int>()
         val executions = MutableStateFlow(0)
-        val started = MutableStateFlow(0)
+        // Owners count in their block, joiners through the hook: 400 means every caller is in.
+        val inFlight = MutableStateFlow(0)
+        flight.onJoinForTest = { inFlight.update { it + 1 } }
         val release = CompletableDeferred<Unit>()
         val results = withContext(Dispatchers.Default) {
             val calls = (0 until 400).map { caller ->
                 async {
                     val key = caller % 8
-                    started.update { it + 1 }
                     flight.run(key) {
                         executions.update { it + 1 }
+                        inFlight.update { it + 1 }
                         // The first caller of each key holds its flight until every caller joined.
                         release.await()
                         key * 10
                     }
                 }
             }
-            started.first { it == 400 }
-            // A caller that counted itself still needs a moment to join its flight.
-            delay(500)
+            inFlight.first { it == 400 }
             release.complete(Unit)
             calls.awaitAll()
         }

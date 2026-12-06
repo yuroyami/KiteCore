@@ -127,9 +127,10 @@ A database handle that should be opened once, on first use, from whichever corou
 val database = suspendLazy { openDatabase("app.db") }
 
 suspend fun records(): List<Record> = database.get().queryAll()
-// The first get() runs openDatabase; concurrent first callers share that one
-// initialization, with one caller running it and the others waiting for the
-// outcome. After success, every later get() returns without suspending.
+// The first get() runs openDatabase; concurrent first callers wait for that one
+// run. After success, every later get() returns without suspending. After a
+// failure, each waiting caller runs openDatabase again, one at a time, as with
+// lazy. Use SingleFlight when concurrent callers should share a failure.
 ```
 
 A failed initialization is not cached: the failure propagates to the caller that ran it, and the next `get()` runs the initializer again. `isInitialized` and `valueOrNull()` never suspend; for a nullable `T`, a stored `null` is indistinguishable from the uninitialized state through `valueOrNull()`, so check `isInitialized` to tell them apart. Cancellation: cancelling the initializing caller stops the initializer and leaves the value uninitialized, so the next caller retries; cancelling a waiting caller only stops its wait and rethrows.

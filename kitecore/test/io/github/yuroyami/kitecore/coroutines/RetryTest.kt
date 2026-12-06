@@ -10,6 +10,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -204,5 +205,12 @@ class RetryTest {
     fun runCatchingCancellableWithReceiverCapturesATimeout() = runTest {
         val timedOut = "abc".runCatchingCancellable<String, Int> { withTimeout(10.milliseconds) { awaitCancellation() } }
         assertIs<TimeoutCancellationException>(timedOut.exceptionOrNull())
+    }
+
+    @Test
+    fun anInfiniteInitialDelayIsRejected() = runTest {
+        assertFailsWith<IllegalArgumentException> {
+            retryWithBackoff<Unit>(times = 3, initialDelay = Duration.INFINITE) { error("attempt $it failed") }
+        }
     }
 }

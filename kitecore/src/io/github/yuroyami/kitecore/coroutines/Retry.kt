@@ -35,15 +35,15 @@ import kotlinx.coroutines.ensureActive
  *
  * @param times the maximum number of attempts, first attempt included. At least 1.
  *   `times = 3` means one attempt and up to two retries.
- * @param initialDelay the pause after the first failure. Zero or more.
+ * @param initialDelay the pause after the first failure. Zero or more, and finite.
  * @param factor each pause is the previous pause times [factor]. `2.0` doubles it.
  *   `1.0` keeps a fixed pause. Must be a positive finite number.
  * @param maxDelay the longest pause. Zero or more. The default means no limit.
  * @param retryIf returns `true` for a failure that should be retried. A failure that it
  *   rejects is thrown at once. The default retries every failure.
  * @param block the work. Its parameter is the attempt number, starting at 1.
- * @throws IllegalArgumentException if [times] is less than 1, [initialDelay] or
- *   [maxDelay] is negative, or [factor] is not a positive finite number.
+ * @throws IllegalArgumentException if [times] is less than 1, [initialDelay] is negative
+ *   or infinite, [maxDelay] is negative, or [factor] is not a positive finite number.
  */
 public suspend fun <T> retryWithBackoff(
     times: Int,
@@ -54,7 +54,9 @@ public suspend fun <T> retryWithBackoff(
     block: suspend (attempt: Int) -> T,
 ): T {
     require(times >= 1) { "times must be at least 1, was $times" }
-    require(initialDelay >= Duration.ZERO) { "initialDelay must not be negative, was $initialDelay" }
+    require(initialDelay >= Duration.ZERO && initialDelay.isFinite()) {
+        "initialDelay must be zero or more and finite, was $initialDelay"
+    }
     require(factor.isFinite() && factor > 0.0) { "factor must be a positive finite number, was $factor" }
     require(maxDelay >= Duration.ZERO) { "maxDelay must not be negative, was $maxDelay" }
     var nextDelay = initialDelay.coerceAtMost(maxDelay)

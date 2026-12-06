@@ -52,6 +52,9 @@ public class SingleFlight<K, T> {
     private val mapLock = Mutex()
     private val flights = HashMap<K, Flight<T>>()
 
+    // Called each time a caller joins a running flight. Tests use it to wait for every joiner.
+    internal var onJoinForTest: (() -> Unit)? = null
+
     /**
      * Runs [block] for [key], or joins the flight that already runs for an equal key.
      *
@@ -78,6 +81,7 @@ public class SingleFlight<K, T> {
                 }
             }
             if (owner) return execute(key, flight, block)
+            onJoinForTest?.invoke()
             check(!isInsideBlockOf(flight)) {
                 "SingleFlight.run was called for key $key from inside its own block, so it would wait for itself forever."
             }
@@ -135,11 +139,13 @@ private object UninitializedValue
  *
  * The first [get] runs the initializer. Callers that call [get] at the same time
  * wait for that one run. After a success, [get] returns the value without suspending.
+ * After a failure, each waiting caller runs the initializer again, one at a time.
  *
  * ### Compared with `lazy`
  * - The initializer is a suspend function, and [get] is a suspend function.
  * - A failure is not stored. The caller gets the exception, and the next [get] runs
- *   the initializer again.
+ *   the initializer again. A caller that waited runs it too, as with `lazy`. Use
+ *   [SingleFlight] when concurrent callers should share a failure.
  *
  * ### Threading
  * All members are safe to call from any coroutine and any thread. [isInitialized]
