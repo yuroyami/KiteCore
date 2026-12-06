@@ -251,4 +251,13 @@ class StringFormatTest {
             format.format(*arguments)
         }
     }
+
+    @Test
+    fun aFloatingPrecisionThatCannotFitThrowsStringFormatException() {
+        assertFailsWith<StringFormatException> { "%.2147483647e".format(1.0) }
+        assertFailsWith<StringFormatException> { "%.2147483647f".format(1e100) }
+        assertFailsWith<StringFormatException> { "%.2147483647g".format(1.0) }
+        assertFailsWith<StringFormatException> { "%.2147483647a".format(1.0) }
+        assertFailsWith<StringFormatException> { "%.2147483648e".format(1.0) }
+    }
 }

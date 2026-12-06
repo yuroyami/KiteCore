@@ -5,6 +5,8 @@ package io.github.yuroyami.kitecore.text
 /**
  * Stops `format(locale, ...)` in a file that imports [format]. KiteCore's [format] has no
  * locale, so without this function the call would treat the `Locale` as the first value.
+ * The parameter is not nullable on purpose: a `Locale?` guard would also stop `format(null)`.
+ * So a `Locale?` argument is not stopped, and KiteCore prints it as the first value.
  *
  * Call `java.lang.String.format(locale, pattern, ...)` instead. To print a `Locale` as the
  * first value with KiteCore, write `format(locale as Any)`.

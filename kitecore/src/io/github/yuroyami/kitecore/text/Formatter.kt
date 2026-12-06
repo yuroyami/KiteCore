@@ -49,7 +49,7 @@ public class StringFormatException public constructor(message: String) : Illegal
  * - There are no date and time conversions (`%t`), and no `BigInteger`,
  *   `BigDecimal` or `Formattable` arguments.
  * - `%s` and `%h` use the value's Kotlin `toString` and `hashCode`.
- * - JS and Wasm can lose the difference between `Int`, `Float` and `Double` in a
+ * - JS loses the difference between `Int`, `Float` and `Double` in a
  *   `vararg Any?`. There the conversion decides: `%x` treats a small number as
  *   `Int`, and `%f` treats a number as `Double`. Pass a `Long` when you need 64 bits.
  *
@@ -59,7 +59,8 @@ public class StringFormatException public constructor(message: String) : Illegal
  *   device locale.
  * - In a file with this import, `format(Locale, ...)` does not call the JVM function. For a
  *   locale, call `java.lang.String.format(locale, pattern, ...)`. On the JVM and Android,
- *   such a call does not compile.
+ *   such a call does not compile. A `Locale?` argument still compiles and prints as the
+ *   first value.
  * - `%S` and the other upper-case conversions use the Unicode data of the runtime.
  *   A very new character can differ between runtimes.
  *
@@ -394,6 +395,9 @@ private class PortableStringFormatter(
         }
 
         val precision = specifier.precision
+        // The digits after the point, plus up to about 340 before it, must fit in one String.
+        // A larger precision would overflow the length arithmetic below.
+        if (precision != null && precision > MAX_FLOATING_PRECISION) fail("Format precision is too large.")
         var prefix = ""
         var hexZeroPaddingIgnoredDigits = 0
         var magnitude = when (lowerConversion) {
@@ -1134,3 +1138,6 @@ private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
 private fun absoluteInt(value: Int): Int = if (value < 0) -value else value
 
 private fun fail(message: String): Nothing = throw StringFormatException(message)
+
+// Leaves room for the integer digits, the sign and the exponent of a floating result.
+private const val MAX_FLOATING_PRECISION = Int.MAX_VALUE - 1024

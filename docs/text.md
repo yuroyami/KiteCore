@@ -58,13 +58,13 @@ use each target runtime's Unicode casing data. Established characters behave
 consistently, but a character added in a newer Unicode release can differ from
 an older JDK's `Locale.ROOT` result until their Unicode versions align.
 
-Some JS and Wasm runtimes erase runtime distinctions among numeric types after
-values enter `vararg Any?`. KiteCore detects the identities that remain rather
+Kotlin/JS erases runtime distinctions among numeric types after values enter
+`vararg Any?`. KiteCore detects the identities that remain rather
 than assuming a target: an ambiguous small integral value uses `Int` width for
 `%o`/`%x`, and an ambiguous floating value uses `Double` semantics. If the
 integral and floating families themselves share one runtime identity,
 conversion-directed formatting also accepts an integral-valued number with
-`%f`. JVM, Android, and Native keep their runtime numeric tags and enforce the
+`%f`. JVM, Android, Native and Wasm keep their runtime numeric tags and enforce the
 type matrix exactly. Use `Long` when an explicit 64-bit integral representation
 is required across targets.
 
