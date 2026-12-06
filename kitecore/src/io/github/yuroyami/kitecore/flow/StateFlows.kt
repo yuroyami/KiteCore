@@ -123,12 +123,12 @@ private class DerivedStateFlow<T>(
     private var memo: Memo<T>? = null
 
     /**
-     * Returns the stored output when every input is the same instance as last time, else runs
+     * Returns the stored output when every input equals the last one, else runs
      * [transform]. A race can run it twice for one change, which is safe for a pure transform.
      */
     fun outputFor(inputs: Array<Any?>): T {
         val last = memo
-        if (last != null && last.inputs.size == inputs.size && inputs.indices.all { last.inputs[it] === inputs[it] }) {
+        if (last != null && last.inputs.size == inputs.size && inputs.indices.all { last.inputs[it] == inputs[it] }) {
             return last.output
         }
         val output = transform(inputs)

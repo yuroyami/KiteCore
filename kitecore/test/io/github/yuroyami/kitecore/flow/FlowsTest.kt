@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlin.test.assertIs
 
 class FlowsTest {
 
@@ -146,5 +149,49 @@ class FlowsTest {
         }
         assertEquals("up", failure.message)
         assertEquals(listOf(1, 2), out)
+    }
+
+    @Test
+    fun throttleFirstPassesAValueAtTheEndOfTheWindow() = runTest {
+        val source = flow { emit(1); delay(500); emit(2); delay(500); emit(3) }
+        assertEquals(listOf(1, 2, 3), source.throttleFirst(500.milliseconds).toList())
+    }
+
+    @Test
+    fun mapAsyncDeliversTheEarlierResultsBeforeAnUpstreamTimeout() = runTest {
+        val out = mutableListOf<Int>()
+        val failure = runCatching {
+            flow { emit(1); emit(2); withTimeout(10) { delay(1000) } }
+                .mapAsync(4) { delay(100); it }
+                .collect { out.add(it) }
+        }.exceptionOrNull()
+        assertEquals(listOf(1, 2), out)
+        assertIs<TimeoutCancellationException>(failure)
+    }
+
+    @Test
+    fun mapAsyncFailsAtOnceWhenATransformTimesOut() = runTest {
+        val out = mutableListOf<Int>()
+        val start = currentTime
+        val failure = runCatching {
+            flowOf(1, 2).mapAsync(2) { v ->
+                if (v == 1) { delay(5000); v } else withTimeout(10) { delay(1000); v }
+            }.collect { out.add(it) }
+        }.exceptionOrNull()
+        assertEquals(emptyList(), out)
+        assertIs<TimeoutCancellationException>(failure)
+        assertEquals(10, currentTime - start)
+    }
+
+    @Test
+    fun mapAsyncFailsAtOnceWhenATransformThrows() = runTest {
+        val start = currentTime
+        val failure = runCatching {
+            flowOf(1, 2).mapAsync(2) { v ->
+                if (v == 1) { delay(5000); v } else { delay(10); throw IllegalStateException("boom") }
+            }.collect { }
+        }.exceptionOrNull()
+        assertIs<IllegalStateException>(failure)
+        assertEquals(10, currentTime - start)
     }
 }

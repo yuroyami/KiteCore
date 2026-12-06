@@ -161,4 +161,21 @@ class StateFlowsTest {
         assertEquals(listOf(5, 7), seen)
         assertTrue(collector.isActive)
     }
+
+    @Test
+    fun mapStateSeesAChangeFromZeroToNegativeZero() {
+        val source = MutableStateFlow(0.0)
+        val derived = source.mapState { 1.0 / it }
+        assertEquals(Double.POSITIVE_INFINITY, derived.value)
+        source.value = -0.0
+        assertEquals(Double.NEGATIVE_INFINITY, derived.value)
+    }
+
+    @Test
+    fun mapStateStoresTheResultForANaNSource() {
+        var runs = 0
+        val derived = MutableStateFlow(Double.NaN).mapState { runs++; it }
+        repeat(10) { derived.value }
+        assertEquals(1, runs)
+    }
 }

@@ -4,12 +4,15 @@ package io.github.yuroyami.kitecore.flow
 
 import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -51,7 +54,8 @@ public fun <T> Flow<T>.throttleFirst(window: Duration): Flow<T> {
             upstream.collect { value ->
                 if (gate.compareAndSet(expect = true, update = false)) {
                     emit(value)
-                    timer = launch {
+                    // UNDISPATCHED: the window starts now, not after a dispatch.
+                    timer = launch(start = CoroutineStart.UNDISPATCHED) {
                         delay(window)
                         gate.value = true
                     }
@@ -93,18 +97,33 @@ public fun <T, R> Flow<T>.mapAsync(concurrency: Int, transform: suspend (T) -> R
     val upstream = this
     return flow {
         coroutineScope {
+            val flowScope = this
             val semaphore = Semaphore(concurrency)
             val results = Channel<Deferred<R>>(capacity = concurrency)
             launch {
                 try {
                     upstream.collect { value ->
                         semaphore.acquire()
-                        results.send(async { transform(value) })
+                        results.send(
+                            async {
+                                try {
+                                    transform(value)
+                                } catch (e: CancellationException) {
+                                    // A timeout inside transform is a failure of this call, not a
+                                    // cancellation of the flow: stop the running calls at once.
+                                    ensureActive()
+                                    flowScope.cancel(e)
+                                    throw e
+                                }
+                            },
+                        )
                     }
                     results.close()
                 } catch (t: Throwable) {
                     results.close(t)
-                    if (t is CancellationException) throw t
+                    // Rethrow only the producer's own cancellation. A CancellationException from
+                    // the upstream code is an upstream failure: the earlier results still arrive.
+                    ensureActive()
                 }
             }
             while (true) {
