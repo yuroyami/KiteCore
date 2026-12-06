@@ -31,7 +31,7 @@
 
 Every Kotlin Multiplatform project writes the same few `expect`/`actual` helpers again,
 each one a little differently. KiteCore writes them once and tests them on the JVM, Android
-(host tests), macOS, the iOS simulator, Wasm in a browser and JS in Node. `iosArm64` and
+(host tests), macOS, the iOS simulator, Wasm and JS in Node and a browser. `iosArm64` and
 `iosX64` are compiled, not tested.
 It is one artifact, and its only dependency is `kotlinx-coroutines-core`.
 
@@ -206,8 +206,8 @@ val ref = WeakRef(bitmap)
 ref.get()   // null after the garbage collector takes the bitmap
 ```
 
-The JVM, Android, Apple and JS (ES2021 and later) hold the object weakly. On JS, strings and
-numbers are held strongly. Wasm has no
+The JVM, Android, Apple and JS (ES2021 and later) hold the object weakly. On JS, strings,
+booleans and numbers other than `Long` are held strongly. Wasm has no
 weak reference, so there `WeakRef` holds the object strongly and `WeakRef.isWeakSupported`
 is `false`.
 
@@ -297,8 +297,8 @@ read it.
 | JVM | Yes | bytecode 11, so JDK 11 and later |
 | iOS | `iosSimulatorArm64` only. `iosArm64` and `iosX64` are compiled, not tested. | `iosArm64`, `iosSimulatorArm64`, `iosX64` |
 | macOS | Yes | `macosArm64`. Kotlin 2.5 removed `macosX64`, so KiteCore does not build it. |
-| JS | Yes, in Node | browser and Node |
-| Wasm | Yes, in a browser | `wasmJs`, browser and Node |
+| JS | Yes, in Node and a browser | browser and Node |
+| Wasm | Yes, in a browser and Node | `wasmJs`, browser and Node |
 
 ## Good to know
 
@@ -309,7 +309,7 @@ read it.
 | Topic | What to expect |
 | --- | --- |
 | `ioDispatcher` on the web | The block runs on the calling thread. No dispatcher can run Kotlin code in a Web Worker. |
-| `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. On JS, strings and numbers are held strongly. Check `WeakRef.isWeakSupported`. |
+| `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. On JS, strings, booleans and numbers other than `Long` are held strongly. Check `WeakRef.isWeakSupported`. |
 | `Platform` | The strings come from the host and can be empty. Do not parse them for version checks. |
 | `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. |
 | API stability | Explicit API mode and the committed ABI dumps of the JVM and the klibs make every signature change visible. They do not make the API stable before 1.0. |
@@ -318,9 +318,9 @@ read it.
 
 ## How it is tested
 
-123 shared tests run on each of six targets: the JVM, the Android host, the iOS simulator,
-macOS, Wasm in the browser and JS in Node. 24 more tests cover cases that only the JVM, Wasm
-or JS has. The Kotlin Toolchain cannot run JS tests yet, so a small Gradle build in
+The shared tests run on each of six targets: the JVM, the Android host, the iOS simulator,
+macOS, Wasm and JS in Node and a browser. More tests cover cases that only
+some targets have, for example the garbage collection of a `WeakRef`. The Kotlin Toolchain cannot run JS tests yet, so a small Gradle build in
 `tools/js-tests` runs them. The `iosArm64` and `iosX64` targets are compiled but not tested. Every public function
 and class has a test.
 

@@ -7,7 +7,15 @@ kotlin {
     explicitApi()
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     // Mocha stops a test after 2 s by default. The digit search tests take longer on JS.
-    js { nodejs { testTask { useMocha { timeout = "60s" } } } }
+    // karma.config.d/timeout.js sets the same timeout for the browser run.
+    js {
+        nodejs { testTask { useMocha { timeout = "60s" } } }
+        // The browser run covers the code paths that only run outside Node, for example in Platform.
+        browser { testTask { useKarma { useChromeHeadless() } } }
+    }
+    // `./kotlin test -p wasmJs` runs the Wasm tests in a browser. This run adds Node.
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs { nodejs { testTask { useMocha { timeout = "60s" } } } }
     sourceSets {
         commonMain {
             kotlin.srcDir(kitecore.resolve("src"))
@@ -22,5 +30,7 @@ kotlin {
             }
         }
         jsTest { kotlin.srcDir(kitecore.resolve("test@js")) }
+        wasmJsMain { kotlin.srcDir(kitecore.resolve("src@wasmJs")) }
+        wasmJsTest { kotlin.srcDir(kitecore.resolve("test@wasmJs")) }
     }
 }

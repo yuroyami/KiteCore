@@ -37,8 +37,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: 9.9.3
-      - name: Test (JS in Node)
-        run: gradle -p tools/js-tests jsTest
+      - name: Test (JS in Node and Chrome, Wasm in Node)
+        run: gradle -p tools/js-tests jsTest wasmJsNodeTest
 
   apple:
     runs-on: macos-latest

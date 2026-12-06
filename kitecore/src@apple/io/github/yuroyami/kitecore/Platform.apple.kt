@@ -49,7 +49,8 @@ private fun osVersionString(): String =
  * device comes from its `SIMULATOR_MODEL_IDENTIFIER` environment variable.
  */
 private fun deviceModelString(osFamily: OsFamily): String {
-    simulatorModel()?.let { return it }
+    // Only an iOS process can run in the simulator. On macOS the variable means nothing.
+    if (osFamily != OsFamily.MACOSX) simulatorModel()?.let { return it }
     val key = if (osFamily == OsFamily.MACOSX) "hw.model" else "hw.machine"
     return sysctlString(key) ?: kotlin.native.Platform.cpuArchitecture.name
 }

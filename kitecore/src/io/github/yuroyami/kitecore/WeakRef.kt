@@ -20,7 +20,7 @@ package io.github.yuroyami.kitecore
  * | Target | Weak? |
  * | --- | --- |
  * | JVM, Android, iOS, macOS | Yes, backed by the platform weak reference |
- * | JS, ES2021 and later | Yes, backed by the JS `WeakRef`, except for strings and numbers |
+ * | JS, ES2021 and later | Yes, backed by the JS `WeakRef`, except for strings, booleans and numbers |
  * | JS before ES2021 | No, it holds the referent strongly |
  * | Wasm | No, it holds the referent strongly |
  *
@@ -29,8 +29,9 @@ package io.github.yuroyami.kitecore
  *   time after the last strong reference is gone.
  * - Where the referent is held strongly, only [clear] frees it. If your design needs
  *   the memory back, check [isWeakSupported].
- * - On JS, strings and boxed numbers are held strongly even when [isWeakSupported] is
- *   `true`. Wrap them in your own class when that matters.
+ * - On JS, strings, booleans and boxed numbers are held strongly even when
+ *   [isWeakSupported] is `true`. A `Long` is an object on JS, so it is held weakly. Wrap a
+ *   value in your own class when that matters.
  *
  * @param referred the referent.
  */

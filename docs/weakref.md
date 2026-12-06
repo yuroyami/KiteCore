@@ -61,7 +61,7 @@ Without the gate, `WeakRef` still never crashes: on strong-hold platforms it beh
 
 Two JS details:
 
-- Referents backed by JS primitives (`String`, boxed numbers) are not valid targets for the JS `WeakRef` global, so they are held strongly even when `isWeakSupported` is `true`. Wrap such values in your own class when weakness matters.
+- Referents backed by JS primitives (`String`, `Boolean`, boxed numbers) are not valid targets for the JS `WeakRef` global, so they are held strongly even when `isWeakSupported` is `true`. A `Long` is an object on JS, so it is held weakly. Wrap such values in your own class when weakness matters.
 - `isWeakSupported` reflects the runtime and is detected once at load time.
 
 On Kotlin/Wasm no weak primitive exists at all: the referent is always held strongly, `isWeakSupported` is `false`, and `get()` returns non-`null` until `clear()`.
