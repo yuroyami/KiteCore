@@ -66,6 +66,13 @@ fun runDokka(
                 sourceRoots = commonRoots,
                 classpath = classpath.resolvedFiles.map { it.absolutePathString() },
                 includes = settings.includes.map { it.absolutePathString() },
+                // Links the coroutines types in signatures, for example Flow and CoroutineDispatcher.
+                externalDocumentationLinks = listOf(
+                    ExternalDocumentationLink(
+                        url = "https://kotlinlang.org/api/kotlinx.coroutines/",
+                        packageListUrl = "https://kotlinlang.org/api/kotlinx.coroutines/package-list",
+                    )
+                ),
             )
         ),
         pluginsClasspath = dokkaPlugins.resolvedFiles.map { it.absolutePathString() },
@@ -123,7 +130,11 @@ private data class DokkaSourceSet(
     val sourceRoots: List<String>,
     val classpath: List<String>,
     val includes: List<String>,
+    val externalDocumentationLinks: List<ExternalDocumentationLink>,
 )
+
+@Serializable
+private data class ExternalDocumentationLink(val url: String, val packageListUrl: String)
 
 @Serializable
 private data class PluginConfiguration(

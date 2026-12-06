@@ -11,15 +11,17 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
 | --- | --- |
 | Build every target | `./kotlin build` |
 | Run the tests | `./kotlin test` (one platform: `./kotlin test -p jvm`) |
-| Run the tests, the API check and the version check | `./kotlin check` |
+| Run the tests, the API check and the version check | `./kotlin build`, then `./kotlin check` |
 | Make the API reference in `build/dokka/html` | `./kotlin do dokka` |
 
 - Android needs an Android SDK with accepted licenses. Set `ANDROID_HOME` to it, for example
   to the SDK of Android Studio.
 - Apple targets build and run their tests only on macOS with Xcode.
 - The Wasm tests run in a headless Chrome that the toolchain downloads.
-- The toolchain cannot run JS tests yet. Run them with Gradle 9.9.3 or later:
-  `gradle -p tools/js-tests jsTest`. Remove `tools/js-tests` when `./kotlin test -p js` works.
+- The toolchain cannot run JS tests yet, and it runs the Wasm tests only in a browser. Run the
+  JS tests (Node and headless Chrome) and the Wasm tests in Node with Gradle 9.9.3 or later:
+  `gradle -p tools/js-tests jsTest wasmJsNodeTest`. Remove `tools/js-tests` when
+  `./kotlin test` covers both.
 - `./kotlin check` runs every test twice: once for the debug build and once for the release build.
 
 ## Rules
@@ -45,7 +47,8 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
 2. Run `./kotlin do updateVersion`. It writes the same version into `KiteCore.VERSION`.
 3. Update the version in `README.md`, `docs/index.md` and `docs/getting-started.md`, and turn the
    Unreleased heading of the changelog into the version.
-4. Run `./kotlin check`.
+4. Run `./kotlin build`, then `./kotlin check`. The klib API check reads the klibs that the build
+   writes. It does not build them, so it fails or checks old klibs without the build first.
 5. Commit the change and tag the commit as `v<version>`. Pushing the tag starts the Release
    workflow, which publishes to Maven Central.
 

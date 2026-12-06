@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `asyncWithProgress`: a label belongs to the whole bar now, not to one slice. A slice without
+  a label keeps the label of the bar, so the bar no longer shows no label after a named slice.
+- `Progress.toString()` shows 100% only for a fraction of exactly 1. A fraction such as
+  0.999999 shows 99%.
+- `retry` rejects an infinite `initialDelay` with an `IllegalArgumentException`.
+
+### Fixed
+
+- `mapAsync` delivers the results that came before a `CancellationException` of the upstream,
+  for example a timeout. It now fails at once when a `transform` times out or throws.
+- `throttleFirst` passes a value that arrives exactly at the end of a window.
+- `mapState` on JS sees a change from 0.0 to -0.0, and stores the result for a NaN source.
+- `String.format` throws `StringFormatException` for a floating precision too large to use,
+  for example `%.2147483647f`.
+- `Platform.current.deviceModel` on macOS no longer reads the simulator model variable.
+- `LICENSE` no longer holds the license text of an unrelated project.
+- The docs of `WeakRef` name the right JS values that are held strongly: strings, booleans and
+  numbers other than `Long`.
+- The docs of `format` say that a `Locale?` first argument is not stopped on the JVM and
+  Android, and prints as the first value.
+- The docs of `suspendLazy` say that after a failure each waiting caller runs the initializer
+  again.
+- The API reference links the kotlinx.coroutines types.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

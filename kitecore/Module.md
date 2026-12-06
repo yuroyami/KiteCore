@@ -25,10 +25,10 @@ coroutine helper in common code.
 
 Start here:
 
-- `ioDispatcher`: the dispatcher for blocking calls, on every target.
-- `asyncWithProgress`: an `async` that also publishes its progress.
-- `WeakRef`: a weak reference from common code.
-- `Platform.current`: the OS name, version and device model.
+- [ioDispatcher]: the dispatcher for blocking calls, on every target.
+- [asyncWithProgress]: an `async` that also publishes its progress.
+- [WeakRef]: a weak reference from common code.
+- [Platform.current]: the OS name, version and device model.
 
 # Package io.github.yuroyami.kitecore.text
 

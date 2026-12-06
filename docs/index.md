@@ -55,9 +55,10 @@ feature you need from the navigation.
 
 ## Status
 
-Pre-1.0. The public surface is guarded by explicit API mode and a committed ABI
-dump. The tests run on the JVM, Android (host tests), macOS, the iOS simulator, Wasm
-in a browser, and JS in Node. `iosArm64` and `iosX64` are compiled, not tested.
+Pre-1.0. The public surface is guarded by explicit API mode and committed ABI
+dumps for the JVM and for klibs. The tests run on the JVM, Android (host tests), macOS,
+the iOS simulator, and Wasm and JS in Node and a browser. `iosArm64` and `iosX64` are
+compiled, not tested.
 
 ## License
 
