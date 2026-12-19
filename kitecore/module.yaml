@@ -32,7 +32,7 @@ settings:
     freeCompilerArgs: [ -Xexpect-actual-classes ]
   jvm:
     jdk:
-      version: 21
+      version: 25
     # JVM 11 bytecode, so the library runs on JDK 11 and later.
     release: 11
   android:
