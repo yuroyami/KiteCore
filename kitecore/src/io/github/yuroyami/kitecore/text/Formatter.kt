@@ -49,20 +49,21 @@ public class StringFormatException public constructor(message: String) : Illegal
  * - There are no date and time conversions (`%t`), and no `BigInteger`,
  *   `BigDecimal` or `Formattable` arguments.
  * - `%s` and `%h` use the value's Kotlin `toString` and `hashCode`.
- * - JS loses the difference between `Int`, `Float` and `Double` in a
- *   `vararg Any?`. There the conversion decides: `%x` treats a small number as
- *   `Int`, and `%f` treats a number as `Double`. Pass a `Long` when you need 64 bits.
+ *   The last digits of a `Float` or a `Double` in `%s` can differ from the JVM.
+ * - JS loses the difference between `Byte`, `Short`, `Int`, `Float` and `Double` in a
+ *   `vararg Any?`. There the conversion decides: `%d` and `%x` treat a whole number as
+ *   `Int`, and `%f` treats every number as `Double`. Pass a `Long` when you need 64 bits.
  *
  * ### Watch out
  * - Import `io.github.yuroyami.kitecore.text.format`. Without the import, common code
  *   does not compile, and JVM code silently uses the JVM version, which follows the
  *   device locale.
- * - In a file with this import, `format(Locale, ...)` does not call the JVM function. For a
- *   locale, call `java.lang.String.format(locale, pattern, ...)`. On the JVM and Android,
- *   such a call does not compile. A `Locale?` argument still compiles and prints as the
- *   first value.
+ * - In a file with this import, `pattern.format(locale, ...)` does not call the JVM function.
+ *   On the JVM and Android it does not compile, except with a `Locale?`, which prints as the
+ *   first value. For a locale, call `String.format(locale, pattern, ...)`, which is still the
+ *   function of the JVM.
  * - `%S` and the other upper-case conversions use the Unicode data of the runtime.
- *   A very new character can differ between runtimes.
+ *   A rare character can stay in lower case on a runtime with older data.
  *
  * @receiver the pattern, in `java.util.Formatter` syntax.
  * @param args the values for the conversions, in order.
@@ -89,19 +90,9 @@ public fun String.Companion.format(format: String, vararg args: Any?): String = 
 private const val FORMAT_FLAGS: String = "-#+ 0,(<"
 private const val DIGIT_CHARS: String = "0123456789abcdef"
 
-/*
- * Kotlin/JS can report an integer-valued Float or Double as Int after it enters
- * Any, while other runtimes may erase only the small integral tags. Keep the
- * probes independent so each runtime loses only the distinctions it actually
- * cannot observe.
- */
-private val SMALL_INTEGRAL_TYPES_ARE_ERASED: Boolean =
-    (1.toByte() as Any)::class == (1 as Any)::class ||
-        (1.toShort() as Any)::class == (1 as Any)::class
-private val FLOATING_TYPES_ARE_ERASED: Boolean =
-    (1.5f as Any)::class == (1.5 as Any)::class
-private val INTEGRAL_AND_FLOATING_TYPES_OVERLAP: Boolean =
-    (1 as Any)::class == (1.0 as Any)::class
+// Kotlin/JS has one number type at run time, so Byte, Short, Int, Float and Double look the same after
+// they enter Any. Only Long stays different. Every other target keeps all the types.
+private val NUMBER_TYPES_ARE_ERASED: Boolean = (1 as Any)::class == (1.0 as Any)::class
 
 private class PortableStringFormatter(
     private val pattern: String,
@@ -112,27 +103,32 @@ private class PortableStringFormatter(
     private var previousArgumentIndex: Int = -1
 
     fun format(): String {
-        var index = 0
+        // The whole pattern is checked before the first argument is used, as in Java.
+        val specifiers = parseSpecifiers()
         var literalStart = 0
-        while (index < pattern.length) {
-            if (pattern[index] != '%') {
-                index++
-                continue
-            }
-            appendOutput(pattern, literalStart, index)
-            val parsed = parseSpecifier(index)
-            appendOutput(formatSpecifier(parsed.specifier))
-            index = parsed.endIndex
-            literalStart = index
+        for (specifier in specifiers) {
+            output.append(pattern, literalStart, specifier.startIndex)
+            output.append(formatSpecifier(specifier))
+            literalStart = specifier.startIndex + specifier.source.length
         }
-        appendOutput(pattern, literalStart, pattern.length)
+        output.append(pattern, literalStart, pattern.length)
         return output.toString()
     }
 
-    private fun parseSpecifier(percentIndex: Int): ParsedSpecifier {
-        var index = percentIndex + 1
-        if (index >= pattern.length) fail("Incomplete format specifier at index $percentIndex.")
+    private fun parseSpecifiers(): List<FormatSpecifier> {
+        val specifiers = ArrayList<FormatSpecifier>()
+        var index = pattern.indexOf('%')
+        while (index >= 0) {
+            val specifier = parseSpecifier(index)
+            validateSpecifier(specifier)
+            specifiers.add(specifier)
+            index = pattern.indexOf('%', index + specifier.source.length)
+        }
+        return specifiers
+    }
 
+    private fun parseSpecifier(percentIndex: Int): FormatSpecifier {
+        var index = percentIndex + 1
         var explicitArgumentIndex: Int? = null
         val possibleIndexStart = index
         while (index < pattern.length && pattern[index].isAsciiDigit()) index++
@@ -175,29 +171,24 @@ private class PortableStringFormatter(
         if (index >= pattern.length) fail("Incomplete format specifier at index $percentIndex.")
         val conversion = pattern[index++]
         if (conversion == 't' || conversion == 'T') {
-            if (index < pattern.length) index++
-            fail("Date/time conversion '$conversion' is not supported by the common formatter.")
+            fail("Date and time conversions such as '%$conversion' are not supported.")
         }
         if (conversion !in "bBhHsScCdoxXeEfgGaA%n") {
-            fail("Unknown format conversion '$conversion'.")
+            fail("Unknown format conversion '%$conversion'.")
         }
 
-        val source = pattern.substring(percentIndex, index)
-        return ParsedSpecifier(
-            FormatSpecifier(
-                source = source,
-                explicitArgumentIndex = explicitArgumentIndex,
-                flags = flags.toString(),
-                width = width,
-                precision = precision,
-                conversion = conversion,
-            ),
-            index,
+        return FormatSpecifier(
+            startIndex = percentIndex,
+            source = pattern.substring(percentIndex, index),
+            explicitArgumentIndex = explicitArgumentIndex,
+            flags = flags.toString(),
+            width = width,
+            precision = precision,
+            conversion = conversion,
         )
     }
 
     private fun formatSpecifier(specifier: FormatSpecifier): String {
-        validateSpecifier(specifier)
         if (specifier.conversion == '%') {
             return padText("%", specifier.width, specifier.hasFlag('-'))
         }
@@ -222,7 +213,7 @@ private class PortableStringFormatter(
             'c' -> formatCharacter(specifier, argument)
             'd', 'o', 'x' -> formatIntegral(specifier, argument)
             'e', 'f', 'g', 'a' -> formatFloatingPoint(specifier, argument)
-            else -> fail("Unknown format conversion '${specifier.conversion}'.")
+            else -> fail("Unknown format conversion '${specifier.source}'.")
         }
     }
 
@@ -230,7 +221,7 @@ private class PortableStringFormatter(
         val conversion = specifier.conversion.lowercaseChar()
         val flagsWithoutReuse = specifier.flags.filterNot { it == '<' }
         if (specifier.hasFlag('<') && conversion in "%n") {
-            fail("Flag '<' is incompatible with conversion '${specifier.conversion}'.")
+            fail("Flag '<' is incompatible with conversion '${specifier.source}'.")
         }
         if ('+' in flagsWithoutReuse && ' ' in flagsWithoutReuse) {
             fail("Flags '+' and ' ' cannot be combined in '${specifier.source}'.")
@@ -256,19 +247,18 @@ private class PortableStringFormatter(
         }
         for (flag in flagsWithoutReuse) {
             if (flag !in allowedFlags) {
-                fail("Flag '$flag' is incompatible with conversion '${specifier.conversion}'.")
+                fail("Flag '$flag' is incompatible with conversion '${specifier.source}'.")
             }
         }
 
         when (conversion) {
             'c', 'd', 'o', 'x', '%', 'n' -> {
                 if (specifier.precision != null) {
-                    fail("Precision is not supported by conversion '${specifier.conversion}'.")
+                    fail("Precision is not supported by conversion '${specifier.source}'.")
                 }
             }
         }
         if (conversion == 'n') {
-            if (specifier.flags.isNotEmpty()) fail("Flags are not supported by conversion 'n'.")
             if (specifier.width != null) fail("Width is not supported by conversion 'n'.")
         }
     }
@@ -309,9 +299,9 @@ private class PortableStringFormatter(
     private fun formatCharacter(specifier: FormatSpecifier, argument: Any): String {
         var value = when {
             argument is Char -> argument.toString()
-            else -> characterCodePoint(argument)?.let(::codePointToString)
+            else -> characterCodePoint(argument)?.let { codePointToString(it, specifier) }
         } ?: fail(
-            "Conversion '${specifier.conversion}' requires Char, Byte, Short, or Int, " +
+            "Conversion '${specifier.source}' requires Char, Byte, Short, or Int, " +
                 "but received ${portableTypeName(argument)}.",
         )
         if (specifier.conversion.isUpperCase()) value = value.uppercase()
@@ -324,13 +314,12 @@ private class PortableStringFormatter(
             specifier.flags.any { it == '+' || it == ' ' || it == '(' }
         ) {
             fail(
-                "Flags '+', ' ', and '(' are unsupported for non-null " +
-                    "${specifier.conversion} arguments.",
+                "Flags '+', ' ', and '(' in '${specifier.source}' are supported only for a null argument.",
             )
         }
         val integral = integralArgument(argument)
             ?: fail(
-                "Conversion '${specifier.conversion}' requires Byte, Short, Int, or Long, " +
+                "Conversion '${specifier.source}' requires Byte, Short, Int, or Long, " +
                     "but received ${portableTypeName(argument)}.",
             )
         return when (specifier.conversion.lowercaseChar()) {
@@ -357,7 +346,7 @@ private class PortableStringFormatter(
                 }
                 formatNumeric(specifier, negative = false, prefix = prefix, magnitude = digits)
             }
-            else -> fail("Unknown integral conversion '${specifier.conversion}'.")
+            else -> fail("Unknown integral conversion '${specifier.source}'.")
         }
     }
 
@@ -371,7 +360,7 @@ private class PortableStringFormatter(
     private fun formatFloatingPoint(specifier: FormatSpecifier, argument: Any): String {
         val floating = floatingArgument(argument)
             ?: fail(
-                "Conversion '${specifier.conversion}' requires Float or Double, " +
+                "Conversion '${specifier.source}' requires Float or Double, " +
                     "but received ${portableTypeName(argument)}.",
             )
         val value = floating.value
@@ -397,7 +386,7 @@ private class PortableStringFormatter(
         val precision = specifier.precision
         // The digits after the point, plus up to about 340 before it, must fit in one String.
         // A larger precision would overflow the length arithmetic below.
-        if (precision != null && precision > MAX_FLOATING_PRECISION) fail("Format precision is too large.")
+        if (precision != null && precision > MAX_FLOATING_PRECISION) fail("The precision in '${specifier.source}' is too large.")
         var prefix = ""
         var hexZeroPaddingIgnoredDigits = 0
         var magnitude = when (lowerConversion) {
@@ -422,7 +411,7 @@ private class PortableStringFormatter(
                 hexZeroPaddingIgnoredDigits = hexadecimal.zeroPaddingIgnoredDigits
                 hexadecimal.text
             }
-            else -> fail("Unknown floating-point conversion '${specifier.conversion}'.")
+            else -> fail("Unknown floating-point conversion '${specifier.source}'.")
         }
         if (specifier.conversion.isUpperCase()) {
             prefix = prefix.uppercase()
@@ -469,7 +458,6 @@ private class PortableStringFormatter(
         if (width <= effectiveBaseLength) return leading + prefix + magnitude + trailing
 
         val paddingCount = width - effectiveBaseLength
-        if (paddingCount <= 0) return leading + prefix + magnitude + trailing
         val padding = if (zeroPad && !specifier.hasFlag('-')) {
             "0".repeat(paddingCount)
         } else {
@@ -481,22 +469,10 @@ private class PortableStringFormatter(
             else -> padding + leading + prefix + magnitude + trailing
         }
     }
-
-    private fun appendOutput(value: String) {
-        output.append(value)
-    }
-
-    private fun appendOutput(value: String, startIndex: Int, endIndex: Int) {
-        output.append(value, startIndex, endIndex)
-    }
 }
 
-private data class ParsedSpecifier(
-    val specifier: FormatSpecifier,
-    val endIndex: Int,
-)
-
-private data class FormatSpecifier(
+private class FormatSpecifier(
+    val startIndex: Int,
     val source: String,
     val explicitArgumentIndex: Int?,
     val flags: String,
@@ -514,7 +490,6 @@ private data class IntegralArgument(
 
 private data class FloatingArgument(
     val value: Double,
-    val isFloat: Boolean,
     val isNegative: Boolean,
 )
 
@@ -543,14 +518,12 @@ private fun numericKind(value: Any): NumericKind? {
 private fun characterCodePoint(value: Any): Int? {
     val kind = numericKind(value)
     val number = value as? Number ?: return null
-    if (INTEGRAL_AND_FLOATING_TYPES_OVERLAP) {
+    if (NUMBER_TYPES_ARE_ERASED) {
         if (kind == NumericKind.LONG || kind == null) return null
         return integralAsInt(number)?.value?.toInt()
     }
     return when (kind) {
-        NumericKind.BYTE -> if (SMALL_INTEGRAL_TYPES_ARE_ERASED) number.toInt() else number.toByte().toInt()
-        NumericKind.SHORT -> if (SMALL_INTEGRAL_TYPES_ARE_ERASED) number.toInt() else number.toShort().toInt()
-        NumericKind.INT -> number.toInt()
+        NumericKind.BYTE, NumericKind.SHORT, NumericKind.INT -> number.toInt()
         else -> null
     }
 }
@@ -558,23 +531,15 @@ private fun characterCodePoint(value: Any): Int? {
 private fun integralArgument(value: Any): IntegralArgument? {
     val kind = numericKind(value)
     val number = value as? Number ?: return null
-    if (INTEGRAL_AND_FLOATING_TYPES_OVERLAP) {
+    if (NUMBER_TYPES_ARE_ERASED) {
         if (kind == NumericKind.LONG || kind == null) {
             return if (kind == NumericKind.LONG) IntegralArgument(number.toLong(), 64) else null
         }
         return integralAsInt(number)
     }
     return when (kind) {
-        NumericKind.BYTE -> if (SMALL_INTEGRAL_TYPES_ARE_ERASED) {
-            IntegralArgument(number.toInt().toLong(), 32)
-        } else {
-            IntegralArgument(number.toByte().toLong(), 8)
-        }
-        NumericKind.SHORT -> if (SMALL_INTEGRAL_TYPES_ARE_ERASED) {
-            IntegralArgument(number.toInt().toLong(), 32)
-        } else {
-            IntegralArgument(number.toShort().toLong(), 16)
-        }
+        NumericKind.BYTE -> IntegralArgument(number.toLong(), 8)
+        NumericKind.SHORT -> IntegralArgument(number.toLong(), 16)
         NumericKind.INT -> IntegralArgument(number.toInt().toLong(), 32)
         NumericKind.LONG -> IntegralArgument(number.toLong(), 64)
         else -> null
@@ -596,37 +561,10 @@ private fun integralAsInt(value: Number): IntegralArgument? {
 
 private fun floatingArgument(value: Any): FloatingArgument? {
     val kind = numericKind(value)
-    if (!INTEGRAL_AND_FLOATING_TYPES_OVERLAP && !FLOATING_TYPES_ARE_ERASED) {
-        if (kind == NumericKind.FLOAT) {
-            val number = (value as Number).toFloat()
-            return FloatingArgument(
-                value = number.toDouble(),
-                isFloat = true,
-                isNegative = number.toBits() < 0,
-            )
-        }
-        if (kind != NumericKind.DOUBLE) return null
-    } else if (
-        kind == NumericKind.LONG ||
-        kind == null ||
-        (!INTEGRAL_AND_FLOATING_TYPES_OVERLAP && kind !in listOf(NumericKind.FLOAT, NumericKind.DOUBLE))
-    ) {
-        return null
-    }
-    if (!FLOATING_TYPES_ARE_ERASED && kind == NumericKind.FLOAT) {
-        val number = (value as Number).toFloat()
-        return FloatingArgument(
-            value = number.toDouble(),
-            isFloat = true,
-            isNegative = number.toBits() < 0,
-        )
-    }
+    val accepted = if (NUMBER_TYPES_ARE_ERASED) kind != null && kind != NumericKind.LONG else kind == NumericKind.FLOAT || kind == NumericKind.DOUBLE
+    if (!accepted) return null
     val number = (value as Number).toDouble()
-    return FloatingArgument(
-        value = number,
-        isFloat = false,
-        isNegative = number.toBits() < 0L,
-    )
+    return FloatingArgument(value = number, isNegative = number.toBits() < 0L)
 }
 
 private fun fixedDecimalMagnitude(value: Double, fractionDigits: Int, alternate: Boolean): String =
@@ -643,7 +581,7 @@ private fun fixedDecimalMagnitude(decimal: ExactDecimal, fractionDigits: Int, al
 private fun scientificDecimalMagnitude(value: Double, fractionDigits: Int, alternate: Boolean): String {
     val significantDigits = fractionDigits + 1
     val rounded = roundedSignificant(shortestDecimal(value), significantDigits)
-    val digits = rounded.digits.padEnd(significantDigits, '0')
+    val digits = rounded.digits
     val significand = buildString(significantDigits + 1) {
         append(digits[0])
         if (fractionDigits > 0 || alternate) {
@@ -658,7 +596,7 @@ private fun generalDecimalMagnitude(value: Double, significantDigits: Int, group
     val decimal = shortestDecimal(value)
     val rounded = roundedSignificant(decimal, significantDigits)
     return if (rounded.exponent < -4 || rounded.exponent >= significantDigits) {
-        val digits = rounded.digits.padEnd(significantDigits, '0')
+        val digits = rounded.digits
         buildString(significantDigits + 7) {
             append(digits[0])
             if (significantDigits > 1) {
@@ -682,185 +620,11 @@ internal data class ExactDecimal(
     val scale: Int,
 )
 
-private data class RoundedSignificant(
+/** [digits] has exactly as many digits as were asked for. The value is `d.ddd * 10^exponent`. */
+private class RoundedSignificant(
     val digits: String,
     val exponent: Int,
 )
-
-/**
- * The exact path of [shortestDecimal]: it writes out every digit of the double and of the two
- * midpoints, then searches the shortest decimal between them. It is slow. [shortestDecimal] uses
- * it when the fast path cannot decide, and the tests use it as the reference for the fast path.
- */
-internal fun shortestDecimalExact(value: Double): ExactDecimal {
-    if (value == 0.0) return ExactDecimal("0", 0)
-    val absoluteBits = value.toBits() and Long.MAX_VALUE
-    val exponentBits = (absoluteBits ushr 52).toInt()
-    val fraction = absoluteBits and 0x000f_ffff_ffff_ffffL
-    val significand = if (exponentBits == 0) fraction else (1L shl 52) or fraction
-    val binaryExponent = if (exponentBits == 0) -1074 else exponentBits - 1075
-    val exact = exactDecimalOf(significand, binaryExponent)
-
-    // The decimals that a correct parser rounds to this double lie between the two midpoints to
-    // its neighbors. Below a power of two the doubles are twice as dense, so the lower midpoint
-    // is closer. A decimal on a midpoint rounds to the even significand.
-    val isPowerOfTwo = fraction == 0L && exponentBits > 1
-    val upper = exactDecimalOf(2 * significand + 1, binaryExponent - 1)
-    val lower = if (isPowerOfTwo) {
-        exactDecimalOf(4 * significand - 1, binaryExponent - 2)
-    } else {
-        exactDecimalOf(2 * significand - 1, binaryExponent - 1)
-    }
-    val boundsInclusive = significand % 2L == 0L
-    fun RoundedSignificant.roundsToValue(): Boolean {
-        val toLower = compareDecimal(digits, exponent, lower)
-        val toUpper = compareDecimal(digits, exponent, upper)
-        return (toLower > 0 || (boundsInclusive && toLower == 0)) &&
-            (toUpper < 0 || (boundsInclusive && toUpper == 0))
-    }
-
-    for (significantDigits in 2..17) {
-        val rounded = roundedSignificant(exact, significantDigits, tiesToEven = true)
-        if (rounded.roundsToValue()) return rounded.toExactDecimal()
-        // The nearest candidate can miss the closer lower midpoint while the candidate on the
-        // other side of the value is still inside.
-        if (isPowerOfTwo && exact.digits.length > significantDigits) {
-            val neighbor = otherNeighbor(exact, significantDigits, rounded)
-            if (neighbor.roundsToValue()) return neighbor.toExactDecimal()
-        }
-    }
-    return exact
-}
-
-/** Compares the positive decimal `digits * 10^(exponent - digits.length + 1)` with [other]. */
-private fun compareDecimal(digits: String, exponent: Int, other: ExactDecimal): Int {
-    val otherExponent = other.digits.length - other.scale - 1
-    if (exponent != otherExponent) return exponent.compareTo(otherExponent)
-    val length = maxOf(digits.length, other.digits.length)
-    for (index in 0 until length) {
-        val a = if (index < digits.length) digits[index] else '0'
-        val b = if (index < other.digits.length) other.digits[index] else '0'
-        if (a != b) return a.compareTo(b)
-    }
-    return 0
-}
-
-private fun RoundedSignificant.toExactDecimal(): ExactDecimal =
-    ExactDecimal(digits = digits, scale = digits.length - exponent - 1)
-
-/**
- * Returns the candidate with [significantDigits] digits on the other side of [exact] from
- * [rounded]. The two candidates are the truncated digits and the truncated digits plus one unit
- * in the last place.
- */
-private fun otherNeighbor(exact: ExactDecimal, significantDigits: Int, rounded: RoundedSignificant): RoundedSignificant {
-    val exponent = exact.digits.length - exact.scale - 1
-    val truncated = exact.digits.substring(0, significantDigits)
-    if (rounded.digits != truncated || rounded.exponent != exponent) return RoundedSignificant(truncated, exponent)
-    val up = incrementDecimalString(truncated)
-    return if (up.length > significantDigits) {
-        RoundedSignificant("1" + "0".repeat(significantDigits - 1), exponent + 1)
-    } else {
-        RoundedSignificant(up, exponent)
-    }
-}
-
-/*
- * java.util.Formatter starts from the shortest decimal that identifies the
- * Double, rather than from every digit of its exact binary value. The exact
- * representation below is used to derive that shortest round-tripping decimal
- * without delegating formatting to a platform API.
- */
-/** Returns the exact decimal value of `significand * 2^binaryExponent`. */
-private fun exactDecimalOf(significand: Long, binaryExponent: Int): ExactDecimal {
-    // significand * 2^e is an integer for e >= 0. For e < 0 it equals significand * 5^-e / 10^-e,
-    // so both cases multiply an integer by a power of 2 or 5.
-    val number = DecimalLimbs(significand)
-    var scale = 0
-    if (binaryExponent >= 0) {
-        number.multiplyByPower(base = 2, exponent = binaryExponent)
-    } else {
-        scale = -binaryExponent
-        number.multiplyByPower(base = 5, exponent = scale)
-    }
-    val digits = number.toDecimalString()
-    var end = digits.length
-    while (scale > 0 && end > 1 && digits[end - 1] == '0') {
-        end--
-        scale--
-    }
-    return ExactDecimal(if (end == digits.length) digits else digits.substring(0, end), scale)
-}
-
-private const val LIMB_BASE: Int = 10_000
-
-/*
- * A non-negative integer as little-endian base-10000 limbs. The limbs stay small
- * enough that every step is Int arithmetic, which is fast on every target;
- * Kotlin/JS emulates Long.
- */
-private class DecimalLimbs(initial: Long) {
-    private var limbs = IntArray(8)
-    private var size = 0
-
-    init {
-        var remaining = initial
-        while (remaining > 0L) {
-            append((remaining % LIMB_BASE).toInt())
-            remaining /= LIMB_BASE
-        }
-    }
-
-    fun multiplyByPower(base: Int, exponent: Int) {
-        // The largest factors that keep limb * factor + carry below Int.MAX_VALUE: 2^17 and 5^7.
-        val chunkExponent = if (base == 2) 17 else 7
-        val chunkFactor = pow(base, chunkExponent)
-        var remaining = exponent
-        while (remaining >= chunkExponent) {
-            multiply(chunkFactor)
-            remaining -= chunkExponent
-        }
-        if (remaining > 0) multiply(pow(base, remaining))
-    }
-
-    fun toDecimalString(): String {
-        if (size == 0) return "0"
-        val builder = StringBuilder(size * 4)
-        builder.append(limbs[size - 1])
-        for (index in size - 2 downTo 0) {
-            val limb = limbs[index]
-            if (limb < 1000) builder.append('0')
-            if (limb < 100) builder.append('0')
-            if (limb < 10) builder.append('0')
-            builder.append(limb)
-        }
-        return builder.toString()
-    }
-
-    private fun multiply(factor: Int) {
-        var carry = 0
-        for (index in 0 until size) {
-            val product = limbs[index] * factor + carry
-            limbs[index] = product % LIMB_BASE
-            carry = product / LIMB_BASE
-        }
-        while (carry > 0) {
-            append(carry % LIMB_BASE)
-            carry /= LIMB_BASE
-        }
-    }
-
-    private fun append(limb: Int) {
-        if (size == limbs.size) limbs = limbs.copyOf(size * 2)
-        limbs[size++] = limb
-    }
-
-    private fun pow(base: Int, exponent: Int): Int {
-        var result = 1
-        repeat(exponent) { result *= base }
-        return result
-    }
-}
 
 private fun roundedDecimalUnits(decimal: ExactDecimal, fractionDigits: Int): String {
     val shift = fractionDigits - decimal.scale
@@ -879,17 +643,17 @@ private fun roundedDecimalUnits(decimal: ExactDecimal, fractionDigits: Int): Str
 private fun roundedSignificant(
     decimal: ExactDecimal,
     significantDigits: Int,
-    tiesToEven: Boolean = false,
 ): RoundedSignificant {
     if (decimal.digits == "0") {
         return RoundedSignificant("0".repeat(significantDigits), 0)
     }
     var exponent = decimal.digits.length - decimal.scale - 1
-    var digits = if (decimal.digits.length <= significantDigits) {
-        decimal.digits.padEnd(significantDigits, '0')
+    val digits = if (decimal.digits.length <= significantDigits) {
+        // Not padEnd: on JS it adds one character at a time.
+        decimal.digits + "0".repeat(significantDigits - decimal.digits.length)
     } else {
         var kept = decimal.digits.substring(0, significantDigits)
-        if (shouldRoundUp(decimal.digits, significantDigits, tiesToEven)) {
+        if (decimal.digits[significantDigits] >= '5') {
             kept = incrementDecimalString(kept)
         }
         if (kept.length > significantDigits) {
@@ -898,18 +662,7 @@ private fun roundedSignificant(
         }
         kept
     }
-    if (digits.length < significantDigits) digits = digits.padEnd(significantDigits, '0')
     return RoundedSignificant(digits, exponent)
-}
-
-private fun shouldRoundUp(digits: String, keepLength: Int, tiesToEven: Boolean): Boolean {
-    val firstDiscarded = digits[keepLength]
-    if (firstDiscarded != '5') return firstDiscarded > '5'
-    if (!tiesToEven) return true
-    for (index in keepLength + 1 until digits.length) {
-        if (digits[index] != '0') return true
-    }
-    return (digits[keepLength - 1] - '0') % 2 != 0
 }
 
 private data class HexadecimalMagnitude(
@@ -1005,27 +758,6 @@ private data class NormalizedHexadecimal(
 )
 
 private fun normalizedHexadecimal(argument: FloatingArgument): NormalizedHexadecimal {
-    if (argument.isFloat) {
-        val bits = argument.value.toFloat().toBits() and Int.MAX_VALUE
-        val exponentBits = (bits ushr 23) and 0xff
-        val fraction = bits and 0x007f_ffff
-        if (exponentBits != 0) {
-            return NormalizedHexadecimal(
-                exponent = exponentBits - 127,
-                fractionBits = fraction.toLong() shl 29,
-                denormalizedDoubleFraction = null,
-            )
-        }
-        val highest = highestSetBit(fraction.toLong())
-        val leading = 1L shl highest
-        val remainder = fraction.toLong() xor leading
-        return NormalizedHexadecimal(
-            exponent = highest - 149,
-            fractionBits = remainder shl (52 - highest),
-            denormalizedDoubleFraction = null,
-        )
-    }
-
     val bits = argument.value.toBits() and Long.MAX_VALUE
     val exponentBits = ((bits ushr 52) and 0x7ffL).toInt()
     val fraction = bits and 0x000f_ffff_ffff_ffffL
@@ -1098,9 +830,9 @@ private fun unsignedBitsToString(value: Long, bitWidth: Int, bitsPerDigit: Int):
     return chars.concatToString(start, chars.size)
 }
 
-private fun codePointToString(codePoint: Int): String {
+private fun codePointToString(codePoint: Int, specifier: FormatSpecifier): String {
     if (codePoint < 0 || codePoint > 0x10ffff) {
-        fail("Invalid Unicode code point 0x${codePoint.toUInt().toString(16)}.")
+        fail("The argument of '${specifier.source}' is not a Unicode code point: 0x${codePoint.toUInt().toString(16)}.")
     }
     if (codePoint <= 0xffff) return codePoint.toChar().toString()
     val adjusted = codePoint - 0x10000
@@ -1117,7 +849,7 @@ private fun padText(value: String, width: Int?, leftJustify: Boolean): String {
 
 private fun parsePositiveNumber(value: String, label: String): Int {
     val parsed = parseNonNegativeNumber(value, label)
-    if (parsed == 0) fail("Format $label must be positive.")
+    if (parsed == 0) fail("The $label '$value' must be at least 1.")
     return parsed
 }
 
@@ -1125,7 +857,7 @@ private fun parseNonNegativeNumber(value: String, label: String): Int {
     var result = 0
     for (character in value) {
         val digit = character - '0'
-        if (result > (Int.MAX_VALUE - digit) / 10) fail("Format $label is too large.")
+        if (result > (Int.MAX_VALUE - digit) / 10) fail("The $label '$value' is too large.")
         result = result * 10 + digit
     }
     return result

@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kitecore-wasmjs` must change.
 - `mapState`, `combineStates` and `ProgressFuture.progress` run each collector through a
   `MutableStateFlow` of its own, which costs one coroutine for each collector.
+- `String.format` is about 10 KB smaller on JS. The slow fallback of the digit search was never used
+  and is now part of the tests.
 
 ### Fixed
 
@@ -27,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `onSubscription` works on `mapState`, `combineStates` and `ProgressFuture.progress`. Before, its
   action never ran.
 - `report(done, total)` no longer shows 100% for an unfinished count with a total above 16 million.
+- `String.format` checks the whole pattern before it uses an argument, as Java does. An invalid
+  pattern no longer calls `toString()` of the arguments first.
+- On JS, `String.format` with a very large precision is no longer slow.
 
 ## [0.3.1] - 2026-12-06
 

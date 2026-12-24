@@ -5,7 +5,6 @@ package io.github.yuroyami.kitecore.text
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 /** Doubles where the shortest-decimal search is most likely to go wrong. */
 internal fun shortestDecimalEdgeCases(): List<Double> = buildList {
@@ -64,23 +63,23 @@ class ShortestDecimalTest {
     }
 
     @Test
-    fun theFastPathMatchesTheExactPathOnEdgeCases() {
-        for (value in shortestDecimalEdgeCases()) assertSamePaths(value)
+    fun theResultMatchesTheExactSearchOnEdgeCases() {
+        for (value in shortestDecimalEdgeCases()) assertSameAsExact(value)
     }
 
     @Test
-    fun theFastPathMatchesTheExactPathOnRandomDoubles() {
+    fun theResultMatchesTheExactSearchOnRandomDoubles() {
         val random = Random(7)
         repeat(20_000) {
             // Random bits give every binary exponent the same weight. Skip infinity and NaN.
             val bits = random.nextLong() and Long.MAX_VALUE
-            if ((bits ushr 52) != 0x7ffL && bits != 0L) assertSamePaths(Double.fromBits(bits))
+            if ((bits ushr 52) != 0x7ffL && bits != 0L) assertSameAsExact(Double.fromBits(bits))
         }
-        repeat(20_000) { assertSamePaths(random.nextDouble() * 1000) }
+        repeat(20_000) { assertSameAsExact(random.nextDouble() * 1000) }
     }
 
     @Test
-    fun theFastPathMatchesTheExactPathOnLargeIntegers() {
+    fun theResultMatchesTheExactSearchOnLargeIntegers() {
         // Doubles from 2^56 to 2^145 are integers, and the search divides them by 10^1 to 10^27.
         // A quotient that is an integer needs the extra rule of scaledFloor.
         val random = Random(13)
@@ -88,14 +87,11 @@ class ShortestDecimalTest {
             val exponentBits = (1023 + 56 + random.nextInt(90)).toLong()
             // Many zero bits at the end make the significand divisible by more powers of two and five.
             val significand = (random.nextLong() and 0x000f_ffff_ffff_ffffL) and (-1L shl random.nextInt(40))
-            assertSamePaths(Double.fromBits((exponentBits shl 52) or significand))
+            assertSameAsExact(Double.fromBits((exponentBits shl 52) or significand))
         }
     }
 
-    private fun assertSamePaths(value: Double) {
-        if (value == 0.0) return
-        val fast = shortestDecimalFast(value)
-        assertNotNull(fast, "the fast path gave up for bits ${value.toBits().toString(16)}")
-        assertEquals(shortestDecimalExact(value), fast, "bits ${value.toBits().toString(16)}")
+    private fun assertSameAsExact(value: Double) {
+        assertEquals(shortestDecimalExact(value), shortestDecimal(value), "bits ${value.toBits().toString(16)}")
     }
 }

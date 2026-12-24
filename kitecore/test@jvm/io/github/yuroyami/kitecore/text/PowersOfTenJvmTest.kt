@@ -79,4 +79,62 @@ class PowersOfTenJvmTest {
             }
         }
     }
+
+    /**
+     * scaledFloor needs a product `g * factor` whose lowest 127 bits are not within 2^63 of the
+     * top, except for an exact power and for a division by 10^1 to 10^27. The test searches such
+     * a product among all doubles and their midpoints. It uses exact arithmetic and skips no value.
+     */
+    @Test
+    fun noProductIsTooCloseToAnInteger() {
+        val modulus = BigInteger.ONE.shiftLeft(127)
+        val gap = BigInteger.ONE.shiftLeft(63)
+        fun search(k: Int, q: Int, significands: LongRange, offsets: List<Int>) {
+            val p = -k
+            if (p in 0..POWER_OF_TEN_MAX_EXACT_EXPONENT || p in -27..-1) return
+            val index = (p - POWER_OF_TEN_MIN_EXPONENT) * 2
+            val g = BigInteger.valueOf(POWERS_OF_TEN_126[index]).shiftLeft(63) + BigInteger.valueOf(POWERS_OF_TEN_126[index + 1])
+            val scaled = g.shiftLeft(q + floorLog2Pow10(p) + 2)
+            val step = scaled.shiftLeft(2).mod(modulus)
+            for (offset in offsets) {
+                // The product for the significand first + x is start + step * x.
+                val start = scaled * (BigInteger.valueOf(significands.first).shiftLeft(2) + BigInteger.valueOf(offset.toLong()))
+                val low = (modulus - gap - start).mod(modulus)
+                val high = (modulus - BigInteger.ONE - start).mod(modulus)
+                val ranges = if (low <= high) listOf(low to high) else listOf(low to modulus - BigInteger.ONE, BigInteger.ZERO to high)
+                for ((from, to) in ranges) {
+                    val x = firstMultipleInRange(step, modulus, from, to) ?: continue
+                    val count = BigInteger.valueOf(significands.last - significands.first)
+                    assertTrue(x > count, "q=$q significand=${significands.first} + $x offset=$offset")
+                }
+            }
+        }
+        val hidden = 1L shl 52
+        search(floorLog10Pow2(-1074), -1074, 1L until hidden, listOf(0, -2, 2)) // subnormal
+        for (q in -1074..971) {
+            search(floorLog10Pow2(q), q, hidden until 2 * hidden, listOf(0, -2, 2))
+            if (q > -1074) search(floorLog10ThreeQuartersPow2(q), q, hidden..hidden, listOf(0, -1, 2))
+        }
+    }
+
+    @Test
+    fun theSearchForAMultipleMatchesBruteForce() {
+        for (modulus in 2..24) for (step in 0 until modulus) for (from in 0 until modulus) for (to in from until modulus) {
+            val expected = (0 until modulus).firstOrNull { step * it % modulus in from..to }
+            val actual = firstMultipleInRange(step.toBigInteger(), modulus.toBigInteger(), from.toBigInteger(), to.toBigInteger())
+            assertEquals(expected, actual?.toInt(), "step=$step modulus=$modulus range=$from..$to")
+        }
+    }
+
+    /** Returns the smallest x >= 0 with `step * x mod modulus` in [from]..[to], or `null`. */
+    private fun firstMultipleInRange(step: BigInteger, modulus: BigInteger, from: BigInteger, to: BigInteger): BigInteger? {
+        fun divideUp(a: BigInteger, b: BigInteger) = (a + b - BigInteger.ONE) / b
+        if (from.signum() == 0) return BigInteger.ZERO
+        if (step.signum() == 0) return null
+        val direct = divideUp(from, step)
+        if (step * direct <= to) return direct
+        // No multiple before the first wrap. The number of wraps is a smaller problem of this kind.
+        val wraps = firstMultipleInRange(modulus.mod(step), step, to.negate().mod(step), from.negate().mod(step)) ?: return null
+        return divideUp(from + modulus * wraps, step)
+    }
 }

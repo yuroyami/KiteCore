@@ -5,6 +5,7 @@ package io.github.yuroyami.kitecore.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class StringFormatTest {
 
@@ -115,7 +116,7 @@ class StringFormatTest {
 
     @Test
     fun extremeFloatingPointValuesMatchJvmGoldens() {
-        // Values at the ends of the Double range take the longest exact-decimal path.
+        // Values at the ends of the Double range.
         assertEquals("4.900000e-324", "%e".format(Double.MIN_VALUE))
         assertEquals("2.2250738585072014e-308", "%.17g".format(2.2250738585072014E-308))
         assertEquals("1.000e-300", "%.3e".format(1e-300))
@@ -244,6 +245,61 @@ class StringFormatTest {
         assertFormatFails("%s%<%", "value")
         assertFormatFails("%s%<n", "value")
         assertFormatFails("%-n")
+        assertFormatFails("%5n")
+    }
+
+    @Test
+    fun aPatternThatEndsInsideASpecifierUsesTheCommonException() {
+        for (pattern in listOf("%", "%-", "%5", "%1\$", "%<", "%.", "%.3", "%5.3", "%1\$-5.3", "ok %s %")) {
+            assertFormatFails(pattern, 1.5)
+        }
+        assertFormatFails("%.f", 1.5)
+        assertFormatFails("%5.f", 1.5)
+        assertFormatFails("%.-3f", 1.5)
+    }
+
+    @Test
+    fun aBadPatternFailsBeforeAnyArgumentIsUsed() {
+        var calls = 0
+        val argument = object {
+            override fun toString(): String {
+                calls++
+                return "text"
+            }
+        }
+        assertFormatFails("%s %q", argument)
+        assertFormatFails("%s %s %-d", argument, argument)
+        assertFormatFails("%2147483647d %q", 1)
+        assertEquals(0, calls)
+        assertEquals("text", "%s".format(argument))
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun theMessageNamesThePartOfThePatternThatIsWrong() {
+        fun messageOf(pattern: String, vararg arguments: Any?): String =
+            assertFailsWith<StringFormatException> { pattern.format(*arguments) }.message.orEmpty()
+        assertTrue("%q" in messageOf("a %s %q", 1))
+        assertTrue("%5c" in messageOf("%5c", -1))
+        assertTrue("%.2147483647e" in messageOf("%.2147483647e", 1.0))
+        assertTrue("2147483648" in messageOf("%2147483648s", 1))
+        assertTrue("%2\$s" in messageOf("%2\$s", 1))
+    }
+
+    @Test
+    fun erasedNumbersKeepTheirValue() {
+        // Only JS has one type for these numbers. Every other target rejects a Double for %d.
+        if ((1 as Any)::class != (1.0 as Any)::class) {
+            assertFormatFails("%d", 3.0)
+            return
+        }
+        assertEquals("3|3|c", "%d|%x|%x".format(3.0, 3.0, 12.0))
+        assertFormatFails("%d", 3.5)
+        assertFormatFails("%d", 3e9)
+        assertFormatFails("%d", -3e9)
+        assertFormatFails("%d", Double.NaN)
+        assertFormatFails("%f", 1L)
+        assertFormatFails("%e", 1L)
     }
 
     private fun assertFormatFails(format: String, vararg arguments: Any?) {

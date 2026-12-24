@@ -18,9 +18,8 @@ package io.github.yuroyami.kitecore.text
  *
  * The double and the two midpoints are multiplied by 10^-k with the 126-bit powers of
  * POWERS_OF_TEN_126. A power that the table rounds down gives a product that is a little too
- * small. scaledFloor notices when that error could change the integer part. It then either knows
- * the true product (see there) or gives up, and shortestDecimal takes the exact path. So no
- * result depends on an error bound of the table.
+ * small. scaledFloor shows when that error could change the integer part, and what it does then.
+ * ShortestDecimalTest compares the results with a slow search that writes out every digit.
  */
 
 private const val FRACTION_MASK: Long = 0x000f_ffff_ffff_ffffL
@@ -34,14 +33,6 @@ private const val MAX_DIVISOR_EXPONENT: Int = 27
 /** Returns the shortest decimal of [value], which is finite. The sign is ignored. */
 internal fun shortestDecimal(value: Double): ExactDecimal {
     if (value == 0.0) return ExactDecimal("0", 0)
-    return shortestDecimalFast(value) ?: shortestDecimalExact(value)
-}
-
-/**
- * Returns the shortest decimal of a finite, non-zero [value] with 64-bit arithmetic, or `null`
- * when only the exact path can decide.
- */
-internal fun shortestDecimalFast(value: Double): ExactDecimal? {
     val bits = value.toBits() and Long.MAX_VALUE
     val exponentBits = (bits ushr 52).toInt()
     val fraction = bits and FRACTION_MASK
@@ -74,7 +65,6 @@ internal fun shortestDecimalFast(value: Double): ExactDecimal? {
     val scaledValue = scaledFloor(g1, g0, fourC shl shift, exactPower, nearIntegerIsInteger)
     val scaledLower = scaledFloor(g1, g0, (if (closerLowerMidpoint) fourC - 1 else fourC - 2) shl shift, exactPower, nearIntegerIsInteger)
     val scaledUpper = scaledFloor(g1, g0, (fourC + 2) shl shift, exactPower, nearIntegerIsInteger)
-    if ((scaledValue or scaledLower or scaledUpper) < 0L) return null
 
     val midpointsIncluded = (c and 1L) == 0L
     val valueFloor = scaledValue ushr 1
@@ -96,8 +86,8 @@ internal fun shortestDecimalFast(value: Double): ExactDecimal? {
         val shortAbove = shortBelow + 10L
         val belowFits = isAboveLower(shortBelow)
         val aboveFits = isBelowUpper(shortAbove)
-        if (belowFits != aboveFits) return decimalOf(if (belowFits) shortBelow else shortAbove, k)
-        if (belowFits) return null // Both cannot fit. Let the exact path decide.
+        // The range is too narrow for both.
+        if (belowFits || aboveFits) return decimalOf(if (belowFits) shortBelow else shortAbove, k)
     }
     val above = below + 1L
     val belowFits = isAboveLower(below)
@@ -110,9 +100,9 @@ internal fun shortestDecimalFast(value: Double): ExactDecimal? {
             val isTie = quarter == 2L && valueIsInteger
             if (quarter < 2L || (isTie && (below and 1L) == 0L)) below else above
         }
+        // The range always holds one of them.
         belowFits -> below
-        aboveFits -> above
-        else -> return null // One of them always fits. Let the exact path decide.
+        else -> above
     }
     return decimalOf(chosen, k)
 }
@@ -132,7 +122,7 @@ private fun decimalOf(units: Long, k: Int): ExactDecimal {
  * Multiplies [factor] by the power of ten `g1 * 2^63 + g0` and divides by 2^127.
  *
  * Returns twice the integer part of the true product, plus 1 when the true product is not an
- * integer. Returns -1 when it cannot tell.
+ * integer.
  *
  * [factor] is below 2^61, and [g1] and [g0] are below 2^63. [exactPower] says that the table
  * entry is exact. [nearIntegerIsInteger] says that the power is 10^-k with k from 1 to 27.
@@ -156,8 +146,9 @@ private fun scaledFloor(g1: Long, g0: Long, factor: Long, exactPower: Boolean, n
     if (sum != -1L) return (integerPart shl 1) or 1L
     // The true product is now within 2^-64 of the next integer. A division by 10^k with k up
     // to 27 cannot come that close without being that integer.
-    if (nearIntegerIsInteger) return (integerPart + 1L) shl 1
-    return -1L
+    // No double comes that close with another power. PowersOfTenJvmTest proves this.
+    check(nearIntegerIsInteger) { "The table of powers is not precise enough." }
+    return (integerPart + 1L) shl 1
 }
 
 /** Returns the high 64 bits of x * y, for x and y from 0 to Long.MAX_VALUE. */
