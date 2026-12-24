@@ -11,7 +11,9 @@
 
 /* --- 1. Palette ---------------------------------------------------------- */
 
-:root {
+/* Material sets its colors on the element with the scheme attribute, so :root alone is not enough. */
+:root,
+[data-md-color-scheme="default"] {
     --kite-violet: #6152e8;
     --kite-violet-bright: #7b6cff;
     --kite-magenta: #c341d8;
@@ -76,21 +78,6 @@
     letter-spacing: -0.01em;
 }
 
-.md-tabs {
-    border-bottom: 1px solid var(--kite-rule);
-}
-
-.md-tabs__link {
-    font-size: 0.74rem;
-    font-weight: 520;
-    opacity: 0.78;
-}
-
-.md-tabs__link--active,
-.md-tabs__link:hover {
-    opacity: 1;
-}
-
 .md-search__form {
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.12);
@@ -117,7 +104,7 @@
 .md-nav__link {
     border-radius: 6px;
     padding: 3px 8px;
-    margin: 0 -8px;
+    margin-inline: -8px;
     transition: background-color 0.12s ease, color 0.12s ease;
 }
 
@@ -280,107 +267,7 @@
     font-weight: 620;
 }
 
-/* --- 8. Landing-page pieces ---------------------------------------------- */
-
-/* Used by docs/index.md. Kept small on purpose: a hero, a card grid, and a
-   status strip is all a library front page needs. */
-
-.kite-hero {
-    padding: 0.4rem 0 1.6rem;
-    border-bottom: 1px solid var(--kite-rule);
-    margin-bottom: 2rem;
-}
-
-.kite-hero h1 {
-    margin-bottom: 0.5rem !important;
-}
-
-.kite-hero p {
-    font-size: 0.94rem;
-    line-height: 1.6;
-    color: var(--md-default-fg-color--light);
-    max-width: 62ch;
-    margin: 0 0 1.1rem;
-}
-
-.kite-hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.md-typeset .kite-hero-actions a {
-    display: inline-block;
-    padding: 0.42rem 1rem;
-    border-radius: 8px;
-    border: 1px solid var(--kite-rule-strong);
-    font-size: 0.74rem;
-    font-weight: 580;
-    text-decoration: none;
-    color: var(--md-default-fg-color);
-    transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.md-typeset .kite-hero-actions a:hover {
-    border-color: var(--kite-violet);
-    background: color-mix(in srgb, var(--kite-violet) 8%, transparent);
-}
-
-.md-typeset .kite-hero-actions a.kite-primary {
-    background: var(--kite-violet);
-    border-color: var(--kite-violet);
-    color: #fff;
-}
-
-.md-typeset .kite-hero-actions a.kite-primary:hover {
-    background: var(--kite-violet-bright);
-    border-color: var(--kite-violet-bright);
-}
-
-.kite-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 0.85rem;
-    margin: 1.4rem 0;
-}
-
-.md-typeset .kite-card {
-    display: block;
-    padding: 1rem 1.1rem;
-    border: 1px solid var(--kite-rule);
-    border-radius: 11px;
-    text-decoration: none;
-    color: inherit;
-    background: var(--md-default-bg-color);
-    transition: border-color 0.14s ease, transform 0.14s ease;
-}
-
-.md-typeset .kite-card:hover {
-    border-color: var(--kite-violet);
-    transform: translateY(-1px);
-}
-
-.md-typeset .kite-card strong {
-    display: block;
-    font-size: 0.83rem;
-    font-weight: 620;
-    margin-bottom: 0.24rem;
-    color: var(--md-default-fg-color);
-}
-
-.md-typeset .kite-card span {
-    display: block;
-    font-size: 0.73rem;
-    line-height: 1.55;
-    color: var(--md-default-fg-color--light);
-}
-
-/* Target-support matrix used on install pages. */
-.kite-targets code {
-    font-size: 0.72rem;
-}
-
-/* --- 9. Footer ----------------------------------------------------------- */
+/* --- 8. Footer ----------------------------------------------------------- */
 
 .md-footer {
     border-top: 1px solid var(--kite-rule);
@@ -390,6 +277,9 @@
 
 .md-footer-meta {
     background: transparent;
+    --md-footer-fg-color: var(--md-default-fg-color);
+    --md-footer-fg-color--light: var(--md-default-fg-color--light);
+    --md-footer-fg-color--lighter: var(--md-default-fg-color--light);
 }
 
 .md-footer__link {
@@ -400,7 +290,7 @@
     color: var(--kite-ink-faint);
 }
 
-/* --- 10. Misc ------------------------------------------------------------ */
+/* --- 9. Misc ------------------------------------------------------------- */
 
 ::selection {
     background: color-mix(in srgb, var(--kite-violet) 26%, transparent);

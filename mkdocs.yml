@@ -9,24 +9,30 @@ repo_url: https://github.com/yuroyami/KiteCore
 edit_uri: edit/main/docs/
 
 docs_dir: docs
+# These files are for the build, not for the site.
+exclude_docs: |
+  requirements.*
+  api-theme/
 
 theme:
   name: material
   language: en
+  # The fonts and the colors are in docs/theme/kite.css.
+  font: false
   icon:
     repo: fontawesome/brands/github
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: black
-      accent: deep purple
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: black
-      accent: deep purple
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
