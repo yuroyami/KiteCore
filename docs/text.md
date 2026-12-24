@@ -11,10 +11,10 @@ import io.github.yuroyami.kitecore.text.format
 !!! warning "Do not skip the import"
     Without the import, common code does not compile. JVM code is worse: it compiles
     against the JVM's own `String.format`, which follows the device locale.
-    In a file with the import, `format(Locale, ...)` does not call the JVM function.
-    For a locale, call `java.lang.String.format(locale, pattern, ...)`. On the JVM and
-    Android, such a call does not compile. A `Locale?` argument still compiles and prints
-    as the first value.
+    In a file with the import, `pattern.format(locale, ...)` does not call the JVM
+    function. On the JVM and Android it does not compile, except with a `Locale?`, which
+    prints as the first value. For a locale, call `String.format(locale, pattern, ...)`,
+    which is still the function of the JVM.
 
 ## JVM-style string formatting
 
@@ -55,17 +55,15 @@ Formatting is locale-independent across targets: decimal punctuation,
 grouping, case conversion, and special floating-point values follow ROOT-like
 rules rather than the device's current locale. `%n` is always LF (`\n`), not a
 platform-dependent line separator. `%S`, `%C`, and other uppercase conversions
-use each target runtime's Unicode casing data. Established characters behave
-consistently, but a character added in a newer Unicode release can differ from
-an older JDK's `Locale.ROOT` result until their Unicode versions align.
+use each target runtime's Unicode casing data. The runtimes have different Unicode
+versions, so a few rare characters, such as U+2C5F, stay in lower case on some targets.
 
 Kotlin/JS erases runtime distinctions among numeric types after values enter
 `vararg Any?`. KiteCore detects the identities that remain rather
-than assuming a target: an ambiguous small integral value uses `Int` width for
-`%o`/`%x`, and an ambiguous floating value uses `Double` semantics. If the
-integral and floating families themselves share one runtime identity,
-conversion-directed formatting also accepts an integral-valued number with
-`%f`. JVM, Android, Native and Wasm keep their runtime numeric tags and enforce the
+than assuming a target: an ambiguous integral value uses `Int` width for
+`%o`/`%x`, and an ambiguous floating value uses `Double` semantics. There,
+`%d`, `%o`, `%x` and `%c` also accept a whole `Double`, and `%e`, `%f`, `%g` and
+`%a` also accept an `Int`. JVM, Android, Native and Wasm keep their runtime numeric tags and enforce the
 type matrix exactly. Use `Long` when an explicit 64-bit integral representation
 is required across targets.
 
@@ -77,10 +75,11 @@ the host time zone. Invalid specifiers, incompatible flags, missing arguments,
 and values of the wrong type throw `StringFormatException`, a single
 `IllegalArgumentException` subtype rather than Java's platform-only family of
 formatter exceptions. `%s` and `%h` can only be as portable as a custom value's
-own `toString` and `hashCode` implementations. This also applies to numbers on
-erased runtimes: `%s` and `%h` follow that runtime's boxed-number methods, which
-can differ from Java wrapper output. Use the dedicated numeric conversions when
-JVM-style numeric rendering is required.
+own `toString` and `hashCode` implementations. This also applies to numbers.
+On JS, `%s` of `1.0` is `1`. On Wasm and Native, the last digits of a few
+`Float` and `Double` values differ from Java: `%s` of `148.328125f` is
+`148.32812` on the JVM and `148.32813` on Wasm. Use the dedicated numeric
+conversions when every target must print the same.
 
 ## Reference
 

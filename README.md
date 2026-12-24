@@ -66,7 +66,7 @@ The platform, the OS version and the device model, such as `iOS 18.2 (iPhone16,1
 <td width="33%" valign="top">
 
 **`String.format`**<br>
-Java's format syntax in common code. The output is the same as that of `java.util.Formatter` of JDK 21 and later, on every target.
+Java's format syntax in common code. The output is that of `java.util.Formatter` of JDK 21 and later. On JS, some number types [look the same](#good-to-know).
 
 </td>
 <td width="33%" valign="top">
@@ -311,7 +311,8 @@ read it.
 | `ioDispatcher` on the web | The block runs on the calling thread. No dispatcher can run Kotlin code in a Web Worker. |
 | `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. On JS, strings, booleans and numbers other than `Long` are held strongly. Check `WeakRef.isWeakSupported`. |
 | `Platform` | The strings come from the host and can be empty. Do not parse them for version checks. |
-| `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. |
+| `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. The last digits of a `Float` or `Double` in `%s` can differ from Java outside the JVM. |
+| `String.format` on JS | `Byte`, `Short`, `Int`, `Float` and `Double` are one type inside a vararg, so the conversion decides. `Float` values are formatted with the precision of `Double`, and `%s` and `%h` of numbers differ from Java. |
 | API stability | Explicit API mode and the committed ABI dumps of the JVM and the klibs make every signature change visible. They do not make the API stable before 1.0. |
 
 </details>
@@ -325,10 +326,9 @@ some targets have, for example the garbage collection of a `WeakRef`. The Kotlin
 and class has a test.
 
 `String.format` is checked against `java.util.Formatter` itself. A seeded test compares
-60,000 random patterns on every JVM run. A shared test compares 2,000 doubles with a table
-from JDK 21 on every target that runs tests. Another shared test compares the fast digit search
-with the exact one for about 120,000 doubles. Before 0.2.0, a longer run compared about 2.3
-million patterns and found no difference.
+60,000 random patterns on every JVM run. Shared tests compare 2,000 doubles and 2,000 typed
+arguments with tables from JDK 21, on every target that runs tests. Another shared test compares
+the digit search with a slow exact one for about 120,000 doubles.
 
 The cancellation tests cover the cases that often go wrong: a timeout inside the block, a
 caller that is cancelled while it waits, and a block that calls its own `SingleFlight` key.
