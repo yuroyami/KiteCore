@@ -48,7 +48,7 @@ class CartModel {
 // total.value is always in sync with items.value. No scope, nothing to cancel.
 ```
 
-Nothing runs in the background: reading `value` applies the transform to the current value of the source. Each collector runs the pipeline in a child coroutine of its own, which ends with the collector. As with every `StateFlow`, equal values are dropped, a slow collector skips old values, and `onSubscription` works.
+Nothing runs in the background: reading `value` applies the transform to the current value of the source. Each collector runs the pipeline in a child coroutine of its own, which ends with the collector. As with every `StateFlow`, equal values are dropped, a slow collector skips old values (the transform still runs for them), and `onSubscription` works.
 
 The transform must depend only on the source values. The result is stored until a source changes, so a read without a change does not run the transform again.
 

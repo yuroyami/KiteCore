@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
  *   source changes. Keep [transform] fast, and free of side effects.
  * - Collectors get a new value only when the result changes by `equals`. As with every
  *   `StateFlow`, a slow collector skips the values in between and gets the latest one.
+ *   [transform] still runs for the values that it skips.
  * - Nothing runs until something collects. Then each collector runs its own copy of the
  *   pipeline in one child coroutine, which ends with the collector. When many collectors share a
  *   derived value, use `map(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`.
@@ -83,7 +84,7 @@ public fun <A, B, R> combineStates(
     DerivedStateFlow(
         sources = arrayOf(a, b),
         transform = { inputs -> transform(inputs[0] as A, inputs[1] as B) },
-        pipeline = { derived -> combine(a, b) { _, _ -> derived.value } },
+        pipeline = { derived -> combine(a, b) { x, y -> derived.outputFor(arrayOf(x, y)) } },
     )
 
 /** The three-source form of [combineStates]. The same rules apply. */
@@ -97,7 +98,7 @@ public fun <A, B, C, R> combineStates(
     DerivedStateFlow(
         sources = arrayOf(a, b, c),
         transform = { inputs -> transform(inputs[0] as A, inputs[1] as B, inputs[2] as C) },
-        pipeline = { derived -> combine(a, b, c) { _, _, _ -> derived.value } },
+        pipeline = { derived -> combine(a, b, c) { x, y, z -> derived.outputFor(arrayOf(x, y, z)) } },
     )
 
 /** The four-source form of [combineStates]. The same rules apply. */
@@ -112,7 +113,7 @@ public fun <A, B, C, D, R> combineStates(
     DerivedStateFlow(
         sources = arrayOf(a, b, c, d),
         transform = { inputs -> transform(inputs[0] as A, inputs[1] as B, inputs[2] as C, inputs[3] as D) },
-        pipeline = { derived -> combine(a, b, c, d) { _, _, _, _ -> derived.value } },
+        pipeline = { derived -> combine(a, b, c, d) { w, x, y, z -> derived.outputFor(arrayOf(w, x, y, z)) } },
     )
 
 // StateFlow needs an opt-in to implement. The opt-in stays on this private class.

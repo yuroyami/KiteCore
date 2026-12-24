@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kitecore-wasmjs`. Gradle finds it through the module metadata. Only a direct dependency on
   `kitecore-wasmjs` must change.
 - `mapState`, `combineStates` and `ProgressFuture.progress` run each collector through a
-  `MutableStateFlow` of its own, which costs one coroutine for each collector.
+  `MutableStateFlow` of its own, which costs one coroutine for each collector. The transform now also
+  runs for the values that a slow collector skips.
 - `String.format` is about 10 KB smaller on JS. The slow fallback of the digit search was never used
   and is now part of the tests.
 - On Wasm, `WeakRef` holds its object weakly, through the JavaScript `WeakRef`. Before, it held it
@@ -33,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SuspendLazy.get()` no longer throws `IllegalStateException` in a coroutine that a failed run of
   the initializer left behind.
 - `mapAsync` closes its upstream when the collector is cancelled before it starts, reports an
-  exception from the cleanup of the upstream, and no longer reads one value too far ahead.
+  exception from the cleanup of the upstream, and no longer reads one value too far
+  ahead: `emit` in the upstream returns only when the next call can start.
 - `combineStates` gives a slow collector the latest value instead of old ones.
 - `onSubscription` works on `mapState`, `combineStates` and `ProgressFuture.progress`. Before, its
   action never ran.

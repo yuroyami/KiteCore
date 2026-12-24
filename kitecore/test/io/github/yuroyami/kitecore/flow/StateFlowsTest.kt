@@ -229,4 +229,27 @@ class StateFlowsTest {
         source.value = 2
         assertEquals("boom", outcome.await().exceptionOrNull()?.message)
     }
+
+    @Test
+    fun combineStatesDoesNotKeepAValueThatASourceTookBack() = runTest {
+        val loading = MutableStateFlow(false)
+        val items = MutableStateFlow(0)
+        val states = listOf(
+            combineStates(loading, items) { l, i -> "$l $i" },
+            combineStates(loading, items, items) { l, i, _ -> "$l $i" },
+            combineStates(loading, items, items, items) { l, i, _, _ -> "$l $i" },
+        )
+        val last = arrayOfNulls<String>(states.size)
+        val jobs = states.mapIndexed { index, state -> launch { state.collect { last[index] = it } } }
+        runCurrent()
+        items.value = 1
+        // The pipeline runs between the two changes, before it was told about the first one.
+        launch {
+            launch { loading.value = false }
+            loading.value = true
+        }
+        runCurrent()
+        jobs.forEach { it.cancel() }
+        assertEquals(List(states.size) { "false 1" }, last.toList())
+    }
 }
