@@ -24,6 +24,11 @@ permissions:
   pages: write
   id-token: write
 
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+  # Maven Central limits the request rate of shared addresses (issue #66). This is Google's official mirror.
+  KOTLIN_DEFAULT_MAVEN_CENTRAL_URL: https://maven-central.storage-download.googleapis.com/maven2
+
 # Allow only one concurrent deployment; do not cancel an in-progress run.
 concurrency:
   group: pages
@@ -55,8 +60,6 @@ jobs:
 
       - name: Generate the Dokka API reference
         run: ./kotlin do dokka
-        env:
-          KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
       - name: Merge the API reference into the site
         run: |
