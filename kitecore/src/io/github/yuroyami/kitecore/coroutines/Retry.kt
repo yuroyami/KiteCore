@@ -110,7 +110,8 @@ public suspend fun <T> retryWithBackoff(
  *
  * ### Watch out
  * - In a `flow { }` builder, call `emit` outside [block]. `first()` and `take()` stop a flow
- *   with a [CancellationException] from `emit`. When [block] catches it, the flow never stops.
+ *   with a [CancellationException] from `emit`. When this
+ *   function catches it, the flow never stops.
  *
  * @see retryWithBackoff
  */

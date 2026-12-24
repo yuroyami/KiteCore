@@ -10,6 +10,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -60,15 +61,16 @@ public class SingleFlight<K, T> {
      *
      * The caller that starts the flight runs [block] in its own coroutine context.
      * A joining caller only waits. Every caller gets the same value, or the same
-     * exception. On the JVM, a joining caller can get a copy of the exception with its own
-     * stack trace, as with `Deferred.await`. A timeout of a `withTimeout` inside [block] is
-     * such a shared exception.
+     * exception. In the debug mode of kotlinx.coroutines on the JVM, it can be a copy of the
+     * exception that [block] threw. A timeout of a `withTimeout` inside [block] is such a
+     * shared exception.
      *
      * **Cancellation.** When the caller that runs [block] is cancelled, the flight
      * stops. The joining callers do not get that cancellation: they start a new flight
      * instead. When [block] still completes, for example in `NonCancellable`, every
-     * caller gets its value. When a joining caller is cancelled, only its own wait stops. A cancelled
-     * flight always frees its key.
+     * joining caller gets its value, and the cancelled caller gets its cancellation. When a
+     * joining caller is cancelled, only its own wait stops. A cancelled flight always frees
+     * its key.
      *
      * **Watch out.** [block] must not wait for its own flight. A call from a coroutine that
      * does not inherit the context of [block] is not detected and hangs: a coroutine of
@@ -110,7 +112,10 @@ public class SingleFlight<K, T> {
             val outcome = try {
                 Result.success(runMarked(flight) { block().also { finished = Result.success(it) } })
             } catch (cause: Throwable) {
-                finished ?: Result.failure(cause)
+                // Only for the cancellation of the caller. A coroutine that the block started can
+                // also fail after the block returned, and that failure counts.
+                val callerWasCancelled = cause is CancellationException && !currentCoroutineContext().isActive
+                finished?.takeIf { callerWasCancelled } ?: Result.failure(cause)
             }
             // Release the key before resolving the flight, so a joiner that retries starts a fresh one.
             withContext(NonCancellable) {
@@ -119,6 +124,8 @@ public class SingleFlight<K, T> {
             // A failure of a cancelled executor is its cancellation, which joiners must not share.
             if (outcome.isFailure) currentCoroutineContext().ensureActive()
             flight.outcome.complete(outcome)
+            // The joiners have the value now. A cancelled executor stops here, as after withContext.
+            currentCoroutineContext().ensureActive()
             return outcome.getOrThrow()
         } finally {
             // No effect after complete; otherwise joiners retry instead of waiting forever.
@@ -209,6 +216,11 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
         return initializeOrWait()
     }
 
+    private fun store(value: Any?) {
+        stored = value
+        initializer = null
+    }
+
     private suspend fun initializeOrWait(): T {
         val run = activeRun
         check(run == null || !isInsideBlockOf(run)) {
@@ -223,15 +235,14 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
             val initialize = checkNotNull(initializer) { "initializer is absent before initialization" }
             val token = Any()
             activeRun = token
+            var finished: Any? = UninitializedValue
             try {
-                // The value is stored inside the block. runMarked throws it away when the caller
-                // was cancelled in the meantime, and the initializer would then run twice.
-                return runMarked(token) {
-                    initialize().also {
-                        stored = it
-                        initializer = null
-                    }
-                }
+                return runMarked(token) { initialize().also { finished = it } }.also { store(it) }
+            } catch (cause: CancellationException) {
+                // runMarked throws away the value of a finished initializer when the caller was
+                // cancelled in the meantime. Without this, the initializer would run twice.
+                if (finished !== UninitializedValue && !currentCoroutineContext().isActive) store(finished)
+                throw cause
             } finally {
                 activeRun = null
             }

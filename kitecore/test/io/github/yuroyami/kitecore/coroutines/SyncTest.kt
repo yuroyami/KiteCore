@@ -19,6 +19,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -526,5 +527,47 @@ class SyncTest {
         }
         assertFalse(failure is CancellationException, "expected a fast failure, got $failure")
         assertEquals(0, flights.inFlightKeyCount())
+    }
+
+    @Test
+    fun aFailureOfACoroutineThatTheBlockStartedCounts() = runTest {
+        val block: suspend () -> Int = {
+            CoroutineScope(currentCoroutineContext()).launch { delay(10); error("child") }
+            1
+        }
+        val flights = SingleFlight<String, Int>()
+        assertEquals("child", supervisorScope { runCatching { flights.run("k", block) } }.exceptionOrNull()?.message)
+        val lazyValue = suspendLazy(block)
+        assertEquals("child", supervisorScope { runCatching { lazyValue.get() } }.exceptionOrNull()?.message)
+        assertFalse(lazyValue.isInitialized)
+    }
+
+    @Test
+    fun suspendLazyStoresTheValueAfterTheCoroutinesOfTheInitializerEnd() = runTest {
+        val lazyValue = suspendLazy {
+            CoroutineScope(currentCoroutineContext()).launch { delay(100) }
+            1
+        }
+        val first = async { lazyValue.get() }
+        delay(50)
+        assertFalse(lazyValue.isInitialized)
+        assertEquals(1, first.await())
+        assertEquals(1, lazyValue.valueOrNull())
+    }
+
+    @Test
+    fun aCancelledCallerDoesNotContinueWithTheValue() = runTest {
+        val flights = SingleFlight<String, Int>()
+        val lazyValue = suspendLazy { withContext(NonCancellable) { delay(100); 1 } }
+        var continued = 0
+        val jobs = listOf(
+            launch { flights.run("k") { withContext(NonCancellable) { delay(100); 1 } }; continued++ },
+            launch { lazyValue.get(); continued++ },
+        )
+        delay(50)
+        jobs.forEach { it.cancel() }
+        jobs.forEach { it.join() }
+        assertEquals(0, continued)
+        assertEquals(1, lazyValue.valueOrNull())
     }
 }
