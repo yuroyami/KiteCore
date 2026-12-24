@@ -41,7 +41,9 @@ val job = scope.asyncWithProgress {
     }
     "finished"
 }
-launch { job.progress.collect { println(it) } }
+val bar = launch { job.progress.collect { println(it) } }
+job.await()
+bar.cancel()   // a StateFlow never ends, so its collector does not either
 
 // Who am I?
 println(Platform.current)   // "iOS 17.5 (iPhone15,3)"

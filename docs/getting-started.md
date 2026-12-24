@@ -68,13 +68,14 @@ val export = scope.asyncWithProgress {
     writeRows(rows) { done, total -> write.report(done, total) }
 }
 
-launch {
+val bar = launch {
     export.progress.collect { p ->
         // p.fraction: 0.0..1.0 or null, p.phase: "fetching" / "writing"
         updateProgressBar(p)
     }
 }
 val file = export.await()
+bar.cancel()   // a StateFlow never ends, so its collector does not either
 ```
 
 See [Progress futures](progress-future.md) for cancellation and adapter details.

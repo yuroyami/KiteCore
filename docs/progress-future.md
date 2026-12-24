@@ -81,11 +81,17 @@ Reports from parallel tasks can arrive out of order, so the bar can move back a 
 `progress` is a conflated `StateFlow<Progress>`: it always holds the latest value, and a slow collector skips intermediate ones. Collect it anywhere a flow works:
 
 ```kotlin
-opening.progress.collect { p ->
-    statusBar.fraction = p.fraction   // null while indeterminate
-    statusBar.label = p.phase
+val bar = launch {
+    opening.progress.collect { p ->
+        statusBar.fraction = p.fraction   // null while indeterminate
+        statusBar.label = p.phase
+    }
 }
+val doc = opening.await()
+bar.cancel()
 ```
+
+A `StateFlow` never ends, so `collect` does not return, and the scope of the collector stays active until you cancel it. The cancel can come before the collector shows the last value, so set the final state of your UI from the result of `await()`.
 
 In Compose, observe it with `collectAsState()`:
 
@@ -100,7 +106,7 @@ fun OpeningIndicator(opening: ProgressFuture<Document>) {
 }
 ```
 
-Apply progress policy with ordinary `Flow` operators, for example `progress.sample(100.milliseconds)` to throttle UI updates.
+Apply progress policy with ordinary `Flow` operators, for example `progress.sample(100.milliseconds)` to throttle UI updates. `sample` needs `@OptIn(FlowPreview::class)`.
 
 ## Success, failure, and cancellation
 

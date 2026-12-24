@@ -64,8 +64,9 @@ public class Progress(fraction: Float?, public val phase: String? = null) {
  *
  * ```kotlin
  * val opening = scope.asyncWithProgress { loadDocument() }
- * launch { opening.progress.collect { bar.show(it.fraction, it.phase) } }
+ * val collector = launch { opening.progress.collect { bar.show(it.fraction, it.phase) } }
  * val document = opening.await()
+ * collector.cancel()
  * ```
  *
  * ### Compared with `Deferred`
@@ -74,8 +75,11 @@ public class Progress(fraction: Float?, public val phase: String? = null) {
  * `awaitAll`, `select` or `invokeOnCompletion`, use [deferred].
  *
  * ### Watch out
+ * - [progress] never ends, because it is a `StateFlow`. Cancel its collector when the operation
+ *   is done, or the scope of the collector stays active.
  * - [progress] keeps only the latest value. A slow collector skips reports. To limit
- *   UI updates, use a `Flow` operator such as `progress.sample(100.milliseconds)`.
+ *   UI updates, use a `Flow` operator such as `progress.sample(100.milliseconds)`, which needs
+ *   `@OptIn(FlowPreview::class)`.
  */
 public class ProgressFuture<out T> internal constructor(
     /**
@@ -205,8 +209,9 @@ public sealed interface ProgressScope : CoroutineScope {
  *     loadPages(header) { done, total -> load.report(done, total) }
  * }
  * // Prints values such as "Progress(70%, loading)".
- * launch { opening.progress.collect { println(it) } }
+ * val collector = launch { opening.progress.collect { println(it) } }
  * val document = opening.await()
+ * collector.cancel()
  * ```
  *
  * ### Lifecycle of the bar
