@@ -6,11 +6,8 @@ package io.github.yuroyami.kitecore
 
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
-import kotlin.js.JsReference
-import kotlin.js.get
 import kotlin.js.js
 import kotlin.js.toJsReference
-import kotlin.js.unsafeCast
 
 /*
  * A Kotlin object is a WebAssembly GC object. JavaScript sees it as an opaque object with a stable
@@ -30,7 +27,10 @@ public actual class WeakRef<T : Any> actual constructor(referred: T) {
     private var ref: JsAny? = newWeakRefOrNull(referred.toJsReference())
     private var strong: T? = if (ref == null) referred else null
 
-    public actual fun get(): T? = strong ?: ref?.let { deref(it) }?.unsafeCast<JsReference<T>>()?.get()
+    // toJsReference() gives a Kotlin object itself, but unwraps a JavaScript object such as an
+    // HTMLElement. As Any, both come back as they were. JsReference.get() rejects the second kind.
+    @Suppress("UNCHECKED_CAST")
+    public actual fun get(): T? = strong ?: (ref?.let { deref(it) } as Any?) as T?
 
     public actual fun clear() {
         ref = null

@@ -31,6 +31,7 @@ package io.github.yuroyami.kitecore
  * - Numbers, `Char`, unsigned types and value classes have no stable identity. The call puts
  *   such a value into a new object that only the `WeakRef` knows, so [get] can return `null`
  *   while you still have the value. Put the value into a class of your own instead.
+ * - On Wasm, a `JsString` and the other JavaScript primitives have no stable identity either.
  * - On JS, strings, booleans and numbers other than `Long` are held strongly, even when
  *   [isWeakSupported] is `true`.
  *

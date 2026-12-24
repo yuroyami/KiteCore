@@ -5,6 +5,7 @@
 package io.github.yuroyami.kitecore
 
 import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
 import kotlin.js.js
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,11 +38,35 @@ class WeakRefWasmTest {
         assertEquals(1, held.id)
     }
 
+    @Test
+    fun aJavaScriptObjectIsHeldWeaklyAndComesBackAsItself() = runTest {
+        val held = newElement()
+        val weakToHeld = WeakRef(held)
+        assertSame(held, weakToHeld.get())
+        assertEquals(7, weakToHeld.get()?.a)
+        if (!canCollect()) return@runTest
+        val weak = weakRefToGarbageElement()
+        repeat(10) {
+            withContext(Dispatchers.Default) { delay(5) }
+            collect()
+        }
+        assertNull(weak.get(), "the referent was still reachable after 10 collections")
+        assertSame(held, weakToHeld.get())
+    }
+
+    private fun weakRefToGarbageElement(): WeakRef<Element> = WeakRef(newElement())
+
     // A separate function, so no local variable of the test keeps the referent alive.
     private fun weakRefToGarbage(): WeakRef<Payload> = WeakRef(Payload(2))
 
     private class Payload(val id: Int)
 }
+
+private external interface Element : JsAny {
+    val a: Int
+}
+
+private fun newElement(): Element = js("({ a: 7 })")
 
 private fun isNode(): Boolean = js("typeof process !== 'undefined' && !!(process.versions && process.versions.node)")
 
