@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The JVM jar holds the LICENSE and NOTICE files, in `META-INF/licenses/kitecore`.
+
 ### Changed
 
 - The build moves to the Kotlin Toolchain 0.15.0. The Wasm artifact is `kitecore-wasm-js` again, instead of

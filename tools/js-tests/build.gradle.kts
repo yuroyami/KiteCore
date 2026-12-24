@@ -1,3 +1,9 @@
+import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsBinaryMode
+import org.jetbrains.kotlin.gradle.targets.js.ir.JsIrBinary
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
+
 // Keep the Kotlin version equal to settings.kotlin.version in kitecore/module.yaml.
 plugins { kotlin("multiplatform") version "2.5.0" }
 
@@ -37,5 +43,26 @@ kotlin {
         jsTest { kotlin.srcDir(kitecore.resolve("test@js")) }
         wasmJsMain { kotlin.srcDir(kitecore.resolve("src@wasmJs")) }
         wasmJsTest { kotlin.srcDir(kitecore.resolve("test@wasmJs")) }
+    }
+}
+
+// `gradle -p tools/js-tests jsNodeTest wasmJsNodeTest -Poptimized` tests the code that the optimizer
+// of the compiler made, which is what users ship. The normal run tests the development code.
+if (providers.gradleProperty("optimized").isPresent) {
+    listOf(kotlin.js(), kotlin.wasmJs()).forEach { target ->
+        val optimized = target.compilations["test"].binaries.withType<JsIrBinary>()
+            .single { it.mode == KotlinJsBinaryMode.PRODUCTION }
+        tasks.named<KotlinJsTest>("${target.name}NodeTest") {
+            dependsOn(optimized.linkSyncTask)
+            inputFileProperty.set(optimized.mainFileSyncPath)
+        }
+    }
+}
+
+// Mocha and webpack ask for versions with known advisories. Only the tests use these packages.
+plugins.withType<YarnPlugin> {
+    the<YarnRootExtension>().apply {
+        resolution("serialize-javascript", "7.1.6")
+        resolution("diff", "8.0.4")
     }
 }

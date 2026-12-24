@@ -13,6 +13,7 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
 | Run the tests | `./kotlin test` (one platform: `./kotlin test -p jvm`) |
 | Run the tests, the API check and the version check | `./kotlin build`, then `./kotlin check` |
 | Make the API reference in `build/dokka/html` | `./kotlin do dokka` |
+| Show the guide site | `pip install -r docs/requirements.txt`, then `mkdocs serve` |
 
 - Android needs an Android SDK with accepted licenses. Set `ANDROID_HOME` to it, for example
   to the SDK of Android Studio.
@@ -22,6 +23,8 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
   JS tests (Node and headless Chrome) and the Wasm tests in Node with Gradle 9.9.4 or later:
   `gradle -p tools/js-tests jsTest wasmJsNodeTest`. Remove `tools/js-tests` when
   `./kotlin test` covers both.
+- CI also tests the optimized code: `./kotlin test -v release` for Wasm and macOS, and
+  `gradle -p tools/js-tests jsNodeTest wasmJsNodeTest -Poptimized`.
 - `./kotlin check` runs the tests of Android and of the Kotlin/Native targets twice: once for the
   debug build and once for the release build.
 
@@ -51,8 +54,8 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
    Unreleased heading of the changelog into the version.
 4. Run `./kotlin build`, then `./kotlin check`. The klib API check reads the klibs that the build
    writes. It does not build them, so it fails or checks old klibs without the build first.
-5. Commit the change and tag the commit as `v<version>`. Pushing the tag starts the Release
-   workflow, which publishes to Maven Central.
+5. Commit the change, push it to `main` and tag the commit as `v<version>`. Pushing the tag starts
+   the Release workflow. It checks the tag, runs the complete CI, and then publishes to Maven Central.
 
 To publish from your own machine instead, set these four environment variables and run
 `./kotlin publish mavenCentral -m kitecore`:
