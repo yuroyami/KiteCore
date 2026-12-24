@@ -39,6 +39,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 
 class SyncTest {
 
@@ -464,5 +468,63 @@ class SyncTest {
         assertEquals(5, first.await())
         assertEquals(1, starts)
         assertTrue(lazyValue.isInitialized)
+    }
+
+    @Test
+    fun suspendLazyKeepsAValueThatFinishesAfterItsCallerWasCancelled() = runTest {
+        var opened = 0
+        val lazyValue = suspendLazy { withContext(NonCancellable) { delay(100); opened++; "db#$opened" } }
+        val caller = launch { lazyValue.get() }
+        runCurrent()
+        caller.cancelAndJoin()
+        assertTrue(lazyValue.isInitialized)
+        assertEquals("db#1", lazyValue.get())
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun singleFlightSharesAValueThatFinishesAfterItsCallerWasCancelled() = runTest {
+        val flights = SingleFlight<String, String>()
+        var refreshes = 0
+        val refresh: suspend () -> String = { withContext(NonCancellable) { delay(100); refreshes++; "token#$refreshes" } }
+        val owner = launch { flights.run("k", refresh) }
+        runCurrent()
+        val joiner = async { flights.run("k", refresh) }
+        runCurrent()
+        owner.cancel()
+        assertEquals("token#1", joiner.await())
+        assertEquals(1, refreshes)
+        assertEquals(0, flights.inFlightKeyCount())
+    }
+
+    @Test
+    fun suspendLazyLetsACoroutineOfAFailedRunCallGet() = runTest {
+        lateinit var lazyValue: SuspendLazy<Int>
+        lateinit var leftover: Deferred<Int>
+        var runs = 0
+        lazyValue = suspendLazy {
+            if (++runs == 1) {
+                // It inherits the context of the initializer, but belongs to the test.
+                val context = currentCoroutineContext().minusKey(Job)
+                leftover = backgroundScope.async(context) { delay(1.seconds); lazyValue.get() }
+                error("the first run fails")
+            }
+            7
+        }
+        assertFailsWith<IllegalStateException> { lazyValue.get() }
+        assertEquals(7, leftover.await())
+        assertEquals(2, runs)
+    }
+
+    @Test
+    fun singleFlightRejectsAReentrantCallThroughAnotherKey() = runTest {
+        val flights = SingleFlight<String, Int>()
+        val failure = assertFailsWith<IllegalStateException> {
+            withTimeout(5.seconds) {
+                flights.run("a") { flights.run("b") { flights.run("a") { 1 } } }
+            }
+        }
+        assertFalse(failure is CancellationException, "expected a fast failure, got $failure")
+        assertEquals(0, flights.inFlightKeyCount())
     }
 }

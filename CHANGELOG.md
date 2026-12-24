@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kitecore-wasmjs`. Gradle finds it through the module metadata. Only a direct dependency on
   `kitecore-wasmjs` must change.
 
+### Fixed
+
+- `suspendLazy` and `SingleFlight` keep a value that the block finished after its caller was
+  cancelled. Before, the block ran again.
+- `SuspendLazy.get()` no longer throws `IllegalStateException` in a coroutine that a failed run of
+  the initializer left behind.
+
 ## [0.3.1] - 2026-12-06
 
 ### Changed

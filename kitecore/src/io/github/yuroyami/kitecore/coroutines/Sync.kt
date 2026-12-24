@@ -60,16 +60,22 @@ public class SingleFlight<K, T> {
      *
      * The caller that starts the flight runs [block] in its own coroutine context.
      * A joining caller only waits. Every caller gets the same value, or the same
-     * exception, thrown as it is. A timeout of a `withTimeout` inside [block] is such
-     * a shared exception.
+     * exception. On the JVM, a joining caller can get a copy of the exception with its own
+     * stack trace, as with `Deferred.await`. A timeout of a `withTimeout` inside [block] is
+     * such a shared exception.
      *
      * **Cancellation.** When the caller that runs [block] is cancelled, the flight
      * stops. The joining callers do not get that cancellation: they start a new flight
-     * instead. When a joining caller is cancelled, only its own wait stops. A cancelled
+     * instead. When [block] still completes, for example in `NonCancellable`, every
+     * caller gets its value. When a joining caller is cancelled, only its own wait stops. A cancelled
      * flight always frees its key.
      *
-     * @throws IllegalStateException if [block], or a coroutine started in it, calls
-     *   [run] with an equal key. That call would wait for itself forever.
+     * **Watch out.** [block] must not wait for its own flight. A call from a coroutine that
+     * does not inherit the context of [block] is not detected and hangs: a coroutine of
+     * another scope, or `runBlocking`. Two blocks that wait for each other also hang.
+     *
+     * @throws IllegalStateException if [block], or a coroutine that inherits its context,
+     *   calls [run] with an equal key. That call would wait for itself forever.
      */
     public suspend fun run(key: K, block: suspend () -> T): T {
         while (true) {
@@ -98,10 +104,13 @@ public class SingleFlight<K, T> {
 
     private suspend fun execute(key: K, flight: Flight<T>, block: suspend () -> T): T {
         try {
+            // runMarked throws away the value of a finished block when the caller was cancelled
+            // in the meantime. The block did its work, so the value must still reach the joiners.
+            var finished: Result<T>? = null
             val outcome = try {
-                Result.success(runMarked(flight, block))
+                Result.success(runMarked(flight) { block().also { finished = Result.success(it) } })
             } catch (cause: Throwable) {
-                Result.failure(cause)
+                finished ?: Result.failure(cause)
             }
             // Release the key before resolving the flight, so a joiner that retries starts a fresh one.
             withContext(NonCancellable) {
@@ -159,6 +168,11 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
     @Volatile
     private var stored: Any? = UninitializedValue
 
+    // The token of the initializer run that is active now. Each run has its own token, so a
+    // coroutine that outlives a failed run can call get() again.
+    @Volatile
+    private var activeRun: Any? = null
+
     /** `true` after the initializer succeeded. */
     public val isInitialized: Boolean get() = stored !== UninitializedValue
 
@@ -181,10 +195,11 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
      *
      * **Cancellation.** When the caller that runs the initializer is cancelled, the
      * initializer stops and the value stays uninitialized. The next [get] runs it again.
+     * When the initializer still completes, for example in `NonCancellable`, the value is stored.
      * When a waiting caller is cancelled, only its own wait stops.
      *
-     * @throws IllegalStateException if the initializer, or a coroutine started in it,
-     *   calls [get] on this instance. That call would wait for itself forever.
+     * @throws IllegalStateException if the initializer, or a coroutine that inherits its
+     *   context, calls [get] on this instance. That call would wait for itself forever.
      */
     public suspend fun get(): T {
         val fast = stored
@@ -195,7 +210,8 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
     }
 
     private suspend fun initializeOrWait(): T {
-        check(!isInsideBlockOf(this)) {
+        val run = activeRun
+        check(run == null || !isInsideBlockOf(run)) {
             "SuspendLazy.get() was called from inside its own initializer, so it would wait for itself forever."
         }
         lock.withLock {
@@ -205,10 +221,20 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
                 return seen as T
             }
             val initialize = checkNotNull(initializer) { "initializer is absent before initialization" }
-            val value = runMarked(this, initialize)
-            stored = value
-            initializer = null
-            return value
+            val token = Any()
+            activeRun = token
+            try {
+                // The value is stored inside the block. runMarked throws it away when the caller
+                // was cancelled in the meantime, and the initializer would then run twice.
+                return runMarked(token) {
+                    initialize().also {
+                        stored = it
+                        initializer = null
+                    }
+                }
+            } finally {
+                activeRun = null
+            }
         }
     }
 }
@@ -229,6 +255,9 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
  * - A failure is not stored. The next [SuspendLazy.get] runs [initializer] again.
  * - [initializer] must not call [SuspendLazy.get] on the same instance. That call
  *   throws [IllegalStateException], because it would wait for itself forever.
+ * - Such a call is not detected, and hangs, when it comes from a coroutine that does not
+ *   inherit the context of [initializer]: a coroutine of another scope, or `runBlocking`.
+ *   Two initializers that wait for each other also hang.
  *
  * @param initializer the code that makes the value. It runs again after each failure,
  *   and never again after the first success.
