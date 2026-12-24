@@ -6,6 +6,7 @@ import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -13,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -40,6 +42,8 @@ import kotlinx.coroutines.sync.Semaphore
  *   last dropped value.
  * - The window starts when the collector has finished with the emitted value. A slow
  *   collector makes the effective window longer.
+ * - The timer of the window needs a free thread. When the upstream blocks the only thread,
+ *   only the first value passes. The `sample` operator has the same limit.
  *
  * @param window how long to drop values after each emitted value. Must be positive.
  * @throws IllegalArgumentException if [window] is zero or negative.
@@ -92,6 +96,7 @@ public fun <T> Flow<T>.throttleFirst(window: Duration): Flow<T> {
  * @throws IllegalArgumentException if [concurrency] is less than 1.
  * @see io.github.yuroyami.kitecore.coroutines.parallelMap
  */
+@OptIn(DelicateCoroutinesApi::class) // For CoroutineStart.ATOMIC.
 public fun <T, R> Flow<T>.mapAsync(concurrency: Int, transform: suspend (T) -> R): Flow<R> {
     require(concurrency >= 1) { "concurrency must be at least 1 but was $concurrency" }
     val upstream = this
@@ -100,10 +105,13 @@ public fun <T, R> Flow<T>.mapAsync(concurrency: Int, transform: suspend (T) -> R
             val flowScope = this
             val semaphore = Semaphore(concurrency)
             val results = Channel<Deferred<R>>(capacity = concurrency)
-            launch {
+            // ATOMIC starts the producer even when the collector is already cancelled. The upstream
+            // can then release what it holds, for example the channel of consumeAsFlow.
+            launch(start = CoroutineStart.ATOMIC) {
                 try {
+                    // The permit for a value is taken before the upstream makes the value.
+                    semaphore.acquire()
                     upstream.collect { value ->
-                        semaphore.acquire()
                         results.send(
                             async {
                                 try {
@@ -117,10 +125,14 @@ public fun <T, R> Flow<T>.mapAsync(concurrency: Int, transform: suspend (T) -> R
                                 }
                             },
                         )
+                        semaphore.acquire()
                     }
                     results.close()
                 } catch (t: Throwable) {
                     results.close(t)
+                    // The collector stopped, and then the cleanup of the upstream failed. Nobody
+                    // reads the channel any more, so throw the failure here.
+                    if (t !is CancellationException && !isActive) throw t
                     // Rethrow only the producer's own cancellation. A CancellationException from
                     // the upstream code is an upstream failure: the earlier results still arrive.
                     ensureActive()

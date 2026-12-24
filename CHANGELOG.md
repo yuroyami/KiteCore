@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cancelled. Before, the block ran again.
 - `SuspendLazy.get()` no longer throws `IllegalStateException` in a coroutine that a failed run of
   the initializer left behind.
+- `mapAsync` closes its upstream when the collector is cancelled before it starts, reports an
+  exception from the cleanup of the upstream, and no longer reads one value too far ahead.
 
 ## [0.3.1] - 2026-12-06
 

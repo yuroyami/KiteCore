@@ -1,6 +1,6 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
-@file:OptIn(ExperimentalCoroutinesApi::class) // TestScope.currentTime
+@file:OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class) // TestScope.currentTime, isClosedForSend
 
 package io.github.yuroyami.kitecore.flow
 
@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -25,6 +26,12 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.assertIs
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.launch
+import kotlin.test.assertTrue
 
 class FlowsTest {
 
@@ -193,5 +200,60 @@ class FlowsTest {
         }.exceptionOrNull()
         assertIs<IllegalStateException>(failure)
         assertEquals(10, currentTime - start)
+    }
+
+    @Test
+    fun mapAsyncClosesTheUpstreamWhenTheCollectorIsCancelledBeforeItStarts() = runTest {
+        val channel = Channel<Int>()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            channel.consumeAsFlow().mapAsync(2) { it }.collect { }
+        }
+        job.cancelAndJoin()
+        assertTrue(channel.isClosedForSend, "the upstream channel is still open")
+    }
+
+    @Test
+    fun mapAsyncReportsAFailureInTheCleanupOfTheUpstream() = runTest {
+        val source = flow {
+            try {
+                emit(1)
+                awaitCancellation()
+            } finally {
+                throw IllegalStateException("cleanup")
+            }
+        }
+        val failure = assertFailsWith<IllegalStateException> { source.mapAsync(2) { it }.first() }
+        assertEquals("cleanup", failure.message)
+    }
+
+    @Test
+    fun mapAsyncReadsAValueOnlyWhenACallCanStart() = runTest {
+        for (concurrency in 1..3) {
+            var read = 0
+            var emitted = 0
+            var mostWaiting = 0
+            flow { repeat(8) { read++; mostWaiting = maxOf(mostWaiting, read - emitted); emit(it) } }
+                .mapAsync(concurrency) { delay(100); it }
+                .collect { delay(10); emitted++ }
+            assertEquals(8, emitted)
+            assertEquals(concurrency, mostWaiting)
+        }
+    }
+
+    @Test
+    fun throttleFirstStartsTheWindowWhenTheCollectorHasFinished() = runTest {
+        val source = flow {
+            emit(1) // The collector needs 300 ms, so the window lasts from 300 to 400.
+            delay(50); emit(2)
+            delay(100); emit(3)
+        }
+        val out = mutableListOf<Int>()
+        source.throttleFirst(100.milliseconds).collect { out.add(it); delay(300) }
+        assertEquals(listOf(1, 3), out)
+    }
+
+    @Test
+    fun throttleFirstRejectsANegativeWindow() {
+        assertFailsWith<IllegalArgumentException> { emptyFlow<Int>().throttleFirst((-1).milliseconds) }
     }
 }
