@@ -76,6 +76,8 @@ public class SingleFlight<K, T> {
      * **Watch out.** [block] must not wait for its own flight. A call from a coroutine that
      * does not inherit the context of [block] is not detected and hangs: a coroutine of
      * another scope, or `runBlocking`. Two blocks that wait for each other also hang.
+     * Start coroutines in [block] with `coroutineScope { }`. Otherwise a cancelled caller can
+     * leave a value whose coroutines did not finish.
      *
      * @throws IllegalStateException if [block], or a coroutine that inherits its context,
      *   calls [run] with an equal key. That call would wait for itself forever.
@@ -276,6 +278,8 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
  * - Such a call is not detected, and hangs, when it comes from a coroutine that does not
  *   inherit the context of [initializer]: a coroutine of another scope, or `runBlocking`.
  *   Two initializers that wait for each other also hang.
+ * - Start coroutines in [initializer] with `coroutineScope { }`. Otherwise a cancelled caller
+ *   can leave a value whose coroutines did not finish.
  *
  * @param initializer the code that makes the value. It runs again after each failure,
  *   and never again after the first success.
