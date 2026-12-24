@@ -7,56 +7,61 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths:
+    paths: &paths
       - 'docs/**'
       - 'mkdocs.yml'
       - '**/*.kt'
       - '**/module.yaml'
       - 'project.yaml'
+      - 'libs.versions.toml'
+      - 'kotlin'
       - 'build-plugins/**'
       - 'dokka-templates/**'
       - 'kitecore/Module.md'
       - '.github/workflows/docs.yml'
+  # A pull request builds the site and does not deploy it.
+  pull_request:
+    paths: *paths
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
   # Maven Central limits the request rate of shared addresses (issue #66). This is Google's official mirror.
   KOTLIN_DEFAULT_MAVEN_CENTRAL_URL: https://maven-central.storage-download.googleapis.com/maven2
 
-# Allow only one concurrent deployment; do not cancel an in-progress run.
+# Allow only one deployment at a time, and do not cancel it. A pull request has its own group.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event.pull_request.number || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.x'
+          python-version: '3.13'
 
       - name: Install MkDocs Material
-        run: pip install -r docs/requirements.txt
+        run: pip install --require-hashes -r docs/requirements.txt
 
       - name: Build the docs site
         run: mkdocs build --strict --site-dir site
 
       - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-docs-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-docs-${{ runner.os }}-
 
       - name: Generate the Dokka API reference
         run: ./kotlin do dokka
@@ -68,19 +73,23 @@ jobs:
           touch site/.nojekyll
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
           # Since v4 the action leaves out dotfiles by default. Keep site/.nojekyll.
           include-hidden-files: true
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

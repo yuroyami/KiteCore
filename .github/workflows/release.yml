@@ -9,20 +9,38 @@ env:
   # Maven Central limits the request rate of shared addresses (issue #66). This is Google's official mirror.
   KOTLIN_DEFAULT_MAVEN_CENTRAL_URL: https://maven-central.storage-download.googleapis.com/maven2
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
-    runs-on: macos-latest
-    permissions:
-      contents: read
+  # A release on Maven Central cannot be undone, so everything is checked before the publish.
+  check-tag:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       # Reads the version under `publishing:` in module.yaml, not the Kotlin or JDK version.
       - name: Check that the tag matches the version
         run: |
           version=$(awk '/^  publishing:/{p=1;next} p && /^  [^ ]/{p=0} p && /^    version:/{print $2; exit}' kitecore/module.yaml)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
-      - name: Check the public API and KiteCore.VERSION
-        run: ./kotlin check abi version
+      - name: Check that the commit is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_SHA is not on main"; exit 1; }
+
+  ci:
+    needs: check-tag
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Publish to Maven Central
         run: ./kotlin publish mavenCentral -m kitecore
         env:

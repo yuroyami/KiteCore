@@ -4,10 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The Release workflow runs these jobs before it publishes.
+  workflow_call:
 
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the old run. Every commit of main gets a complete run.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
@@ -18,42 +24,53 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # These two come first: setup-gradle restores no cache when the toolchain already made ~/.gradle.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: 9.9.4
       - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-ci-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-ci-${{ runner.os }}-
       - name: Build (JVM, Android, JS, Wasm)
         run: ./kotlin build -p jvm -p android -p js -p wasmJs
       - name: Test (JVM, Android host, Wasm in the browser)
         run: ./kotlin test -p jvm -p android -p wasmJs
+      - name: Test the optimized build (Wasm in the browser)
+        run: ./kotlin test -v release -p wasmJs
       - name: Check the public API and KiteCore.VERSION
-        run: ./kotlin check abi version
+        run: ./kotlin check abi androidApi version
       # The Kotlin Toolchain cannot run JS tests yet, so a small Gradle build runs them.
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: 9.9.4
       - name: Test (JS in Node and Chrome, Wasm in Node)
         run: gradle -p tools/js-tests jsTest wasmJsNodeTest
+      - name: Test the optimized build (JS and Wasm in Node)
+        run: gradle -p tools/js-tests jsNodeTest wasmJsNodeTest -Poptimized
 
   apple:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-ci-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-ci-${{ runner.os }}-
       - name: Test (macOS, iOS simulator)
         run: ./kotlin test -p macosArm64 -p iosSimulatorArm64
+      - name: Test the optimized build (macOS)
+        run: ./kotlin test -v release -p macosArm64
       - name: Build (iOS, macOS, JS, Wasm)
         run: ./kotlin build -p iosArm64 -p iosSimulatorArm64 -p iosX64 -p macosArm64 -p js -p wasmJs
       - name: Check the klib API

@@ -1,0 +1,5 @@
+# The direct dependencies of the documentation site. requirements.txt lists every package with its
+# version and hash, so that the same commit always builds the same site. After a change here, run this
+# with Python 3.13 (the version in .github/workflows/docs.yml) and pip-tools:
+#   pip-compile --generate-hashes --strip-extras --output-file=docs/requirements.txt docs/requirements.in
+mkdocs-material==9.8.2
