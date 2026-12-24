@@ -42,8 +42,8 @@ Branch on `family`, not on `name`, and never by parsing `osVersion` or `deviceMo
 | JVM | `"JVM"` | OS name and version, e.g. `"Mac OS X 15.3"` | CPU architecture, e.g. `"aarch64"` |
 | iOS | `"iOS"` | OS version, e.g. `"17.4"` | hardware identifier, e.g. `"iPhone15,3"`; on the simulator, the simulated device |
 | macOS | `"macOS"` | OS version, e.g. `"15.3.1"` | hardware model, e.g. `"Mac14,2"` |
-| js | `"JS"` | browser user agent, or `"Node v22.11.0"` under Node | navigator platform, e.g. `"macOS"`, or `"darwin arm64"` under Node |
-| wasmJs | `"Wasm"` | browser user agent, or `"Node v22.11.0"` under Node | navigator platform, e.g. `"macOS"`, or `"darwin arm64"` under Node |
+| js | `"JS"` | browser user agent, or `"Node v22.11.0"`, `"Bun v1.5.0"` or `"Deno v2.9.10"` | navigator platform, e.g. `"macOS"`, or `"darwin arm64"` outside a browser |
+| wasmJs | `"Wasm"` | browser user agent, or `"Node v22.11.0"`, `"Bun v1.5.0"` or `"Deno v2.9.10"` | navigator platform, e.g. `"macOS"`, or `"darwin arm64"` outside a browser |
 
 ## What toString produces
 

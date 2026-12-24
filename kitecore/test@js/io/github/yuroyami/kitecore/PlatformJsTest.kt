@@ -2,23 +2,89 @@
 
 package io.github.yuroyami.kitecore
 
+import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlatformJsTest {
 
+    @AfterTest
+    fun restoreGlobals() = restoreRuntime()
+
+    @Test
+    fun theNameAndTheFamilyAreThoseOfTheTarget() {
+        assertEquals("JS", Platform.current.name)
+        assertEquals(PlatformFamily.JS, Platform.current.family)
+    }
+
     // Runs in Node and in a browser, so each branch of the platform lookup is checked once.
     @Test
-    fun osVersionComesFromTheRuntimeThatRunsTheTest() {
-        val version = Platform.current.osVersion
+    fun theValuesComeFromTheRuntimeThatRunsTheTest() {
+        val platform = Platform.current
         if (isNode()) {
-            assertTrue(version.startsWith("Node "), "expected the Node version, got '$version'")
+            assertEquals("Node " + nodeVersion(), platform.osVersion)
+            assertEquals(nodeMachine(), platform.deviceModel)
         } else {
-            assertFalse(version.startsWith("Node "), "expected a user agent, got '$version'")
-            assertTrue(version.isNotEmpty(), "the browser user agent is empty")
+            assertEquals(userAgent(), platform.osVersion)
+            assertTrue(platform.osVersion.isNotEmpty(), "the browser user agent is empty")
+            assertFalse(platform.deviceModel.isEmpty(), "the browser platform is empty")
         }
+    }
+
+    @Test
+    fun bunAndDenoAreNotTakenForNode() {
+        fakeRuntime("bun", "1.5.0")
+        assertEquals("Bun v1.5.0", jsOsVersion())
+        assertEquals("linux x64", jsDeviceModel())
+        restoreRuntime()
+        fakeRuntime("deno", "2.9.10")
+        assertEquals("Deno v2.9.10", jsOsVersion())
+        assertEquals("linux x64", jsDeviceModel())
+    }
+
+    @Test
+    fun aProcessThatIsNullDoesNotThrow() {
+        fakeRuntime("null", "")
+        assertFalse(jsOsVersion().startsWith("Node "))
+        jsDeviceModel()
     }
 }
 
 private fun isNode(): Boolean = js("typeof process !== 'undefined' && !!(process.versions && process.versions.node)")
+
+private fun nodeVersion(): String = js("process.version")
+
+private fun nodeMachine(): String = js("process.platform + ' ' + process.arch")
+
+private fun userAgent(): String = js("navigator.userAgent")
+
+/** Replaces the globals that name the runtime. Both Bun and Deno have a Node version in `process`. */
+private fun fakeRuntime(kind: String, version: String) {
+    js(
+        """{
+        globalThis.realRuntime = [Object.getOwnPropertyDescriptor(globalThis, 'process'), Object.getOwnPropertyDescriptor(globalThis, 'Deno')];
+        var versions = { node: '26.0.0' };
+        if (kind === 'bun') versions.bun = version;
+        var fake = kind === 'null' ? null : { version: 'v26.0.0', versions: versions, platform: 'linux', arch: 'x64' };
+        Object.defineProperty(globalThis, 'process', { value: fake, configurable: true, writable: true });
+        if (kind === 'deno') Object.defineProperty(globalThis, 'Deno', { value: { version: { deno: version } }, configurable: true });
+        }"""
+    )
+}
+
+private fun restoreRuntime() {
+    js(
+        """{
+        var real = globalThis.realRuntime;
+        if (real) {
+            delete globalThis.process;
+            delete globalThis.Deno;
+            if (real[0]) Object.defineProperty(globalThis, 'process', real[0]);
+            if (real[1]) Object.defineProperty(globalThis, 'Deno', real[1]);
+            delete globalThis.realRuntime;
+        }
+        }"""
+    )
+}
