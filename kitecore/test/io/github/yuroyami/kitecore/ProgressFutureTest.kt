@@ -23,6 +23,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineName
 
 class ProgressFutureTest {
 
@@ -280,5 +281,70 @@ class ProgressFutureTest {
             slice(0.5f).report(0.2f)
         }
         assertEquals("sub-parse", bar.phase)
+    }
+
+    @Test
+    fun a_large_count_shows_100_percent_only_when_it_is_done() = runTest {
+        for (total in listOf(16_777_217L, 100_000_000L, Long.MAX_VALUE)) {
+            val almost = barAfter { report(total - 1, total) }
+            assertTrue(almost.fraction!! < 1f, "$total: ${almost.fraction}")
+            assertEquals("Progress(99%)", almost.toString())
+            assertEquals(1f, barAfter { report(total, total) }.fraction)
+        }
+        // The same inside the last slice of the bar.
+        val inSlice = barAfter { slice(0.4f); slice(0.6f).report(99_999_999L, 100_000_000L) }
+        assertTrue(inSlice.fraction!! < 1f, "${inSlice.fraction}")
+    }
+
+    @Test
+    fun the_bar_is_full_without_await() = runTest {
+        val f = asyncWithProgress { report(0.5f, "work") }
+        runCurrent()
+        assertEquals(Progress(1f, "work"), f.progress.value)
+    }
+
+    @Test
+    fun the_block_runs_in_the_given_context() = runTest {
+        val f = asyncWithProgress(CoroutineName("import")) { coroutineContext[CoroutineName]?.name }
+        assertEquals("import", f.await())
+    }
+
+    @Test
+    fun cancel_passes_its_cause_on() = runTest {
+        val f = asyncWithProgress { awaitCancellation() }
+        runCurrent()
+        f.cancel(CancellationException("user left"))
+        assertEquals("user left", assertFailsWith<CancellationException> { f.await() }.message)
+    }
+
+    @Test
+    fun the_count_overload_sets_the_label_and_treats_a_negative_total_as_unknown() = runTest {
+        assertEquals(Progress(0.25f, "copy"), barAfter { report(1, 4, "copy") })
+        assertEquals(Progress(null, "copy"), barAfter { report(1, -4, "copy") })
+    }
+
+    @Test
+    fun a_slice_keeps_its_reports_inside_its_window() = runTest {
+        fun ProgressScope.window() { slice(0.25f); slice(0.5f, "mid") }
+        assertEquals(0.75f, barAfter { slice(0.25f); slice(0.5f).report(7f) }.fraction!!, 1e-4f)
+        assertEquals(0.25f, barAfter { slice(0.25f); slice(0.5f).report(-7f) }.fraction!!, 1e-4f)
+        assertEquals(0.25f, barAfter { window() }.fraction!!, 1e-4f)
+    }
+
+    @Test
+    fun a_second_nested_slice_starts_where_the_first_one_ends() = runTest {
+        val bar = barAfter {
+            val outer = slice(0.5f)
+            outer.slice(0.5f)
+            outer.slice(0.5f).report(0.5f) // The middle of 0.25 to 0.5.
+        }
+        assertEquals(0.375f, bar.fraction!!, 1e-4f)
+    }
+
+    @Test
+    fun a_negative_or_too_large_weight_is_limited_to_what_is_left() = runTest {
+        // A negative weight takes nothing and does not move the next slice back.
+        assertEquals(0.6f, barAfter { slice(0.5f); slice(-0.4f).report(1f); slice(0.2f).report(0.5f) }.fraction!!, 1e-4f)
+        assertEquals(0.75f, barAfter { slice(0.5f); slice(9f).report(0.5f) }.fraction!!, 1e-4f)
     }
 }

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `combineStates` gives a slow collector the latest value instead of old ones.
 - `onSubscription` works on `mapState`, `combineStates` and `ProgressFuture.progress`. Before, its
   action never ran.
+- `report(done, total)` no longer shows 100% for an unfinished count with a total above 16 million.
 
 ## [0.3.1] - 2026-12-06
 

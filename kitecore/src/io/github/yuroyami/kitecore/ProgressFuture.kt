@@ -274,6 +274,8 @@ private class Snapshot(val progress: Progress, val closed: Boolean)
 public fun <T> Deferred<T>.withProgress(progress: StateFlow<Progress>): ProgressFuture<T> =
     ProgressFuture(this, progress)
 
+private const val LARGEST_FLOAT_BELOW_ONE = 0.99999994f
+
 /**
  * A window `[base, base + width]` of the overall bar. The root scope is the full
  * bar (`base = 0, width = 1`), and every [slice] narrows it. `cursor` tracks how
@@ -295,7 +297,11 @@ private class SliceScope(
 
     override fun report(fraction: Float?, phase: String?) {
         // Constructor clamps to 0..1 and maps NaN to indeterminate.
-        val barFraction = fraction?.let { base + it.coerceIn(0f, 1f) * width }
+        val barFraction = fraction?.let {
+            val overall = base + it.coerceIn(0f, 1f) * width
+            // The sum can round up to 1f, which is kept for a finished step.
+            if (it < 1f) overall.coerceAtMost(LARGEST_FLOAT_BELOW_ONE) else overall
+        }
         // The checks run inside the update loop, so a report that races the completion
         // handler either lands before it or is dropped. The bar has one sticky label:
         // a report without a phase keeps the label that the bar shows now.
@@ -308,7 +314,13 @@ private class SliceScope(
     }
 
     override fun report(done: Long, total: Long, phase: String?) {
-        report(if (total > 0L) done.toFloat() / total.toFloat() else null, phase)
+        report(if (total > 0L) fractionOf(done, total) else null, phase)
+    }
+
+    // A Float has 24 bits, so done / total can round up to 1f for a large total. 1f is kept for a finished count.
+    private fun fractionOf(done: Long, total: Long): Float {
+        val fraction = (done.toDouble() / total.toDouble()).toFloat()
+        return if (done < total) fraction.coerceAtMost(LARGEST_FLOAT_BELOW_ONE) else fraction
     }
 
     override fun slice(weight: Float, phase: String?): ProgressScope {
