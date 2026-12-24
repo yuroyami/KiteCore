@@ -213,4 +213,57 @@ class RetryTest {
             retryWithBackoff<Unit>(times = 3, initialDelay = Duration.INFINITE) { error("attempt $it failed") }
         }
     }
+
+    @Test
+    fun retryWithBackoffStopsWhenTheBlockTurnsTheCancellationIntoAnotherFailure() = runTest {
+        var attempts = 0
+        var asked = 0
+        var thrown: Throwable? = null
+        val job = launch {
+            try {
+                retryWithBackoff<Unit>(times = 5, initialDelay = Duration.ZERO, retryIf = { asked++; true }) {
+                    attempts++
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        throw IllegalStateException("connection closed", e)
+                    }
+                }
+            } catch (e: Throwable) {
+                thrown = e
+                throw e
+            }
+        }
+        runCurrent()
+        job.cancel()
+        job.join()
+        assertIs<CancellationException>(thrown)
+        assertEquals(1, attempts)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun retryWithBackoffMultipliesThePauseByTheFactor() = runTest {
+        suspend fun totalPause(initialDelay: Duration, factor: Double, maxDelay: Duration = Duration.INFINITE): Long {
+            val start = currentTime
+            assertFailsWith<IllegalStateException> {
+                retryWithBackoff<Unit>(times = 4, initialDelay, factor, maxDelay) { error("attempt $it") }
+            }
+            return currentTime - start
+        }
+        assertEquals(100 + 300 + 900, totalPause(100.milliseconds, factor = 3.0))
+        assertEquals(100 + 100 + 100, totalPause(100.milliseconds, factor = 1.0))
+        assertEquals(100 + 50 + 25, totalPause(100.milliseconds, factor = 0.5))
+        // The first pause is capped too.
+        assertEquals(40 + 40 + 40, totalPause(100.milliseconds, factor = 2.0, maxDelay = 40.milliseconds))
+    }
+
+    @Test
+    fun retryWithBackoffRejectsAFactorThatIsNotAPositiveFiniteNumber() = runTest {
+        for (factor in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertFailsWith<IllegalArgumentException>("factor $factor") {
+                retryWithBackoff(times = 1, initialDelay = 1.milliseconds, factor = factor) { }
+            }
+        }
+    }
 }

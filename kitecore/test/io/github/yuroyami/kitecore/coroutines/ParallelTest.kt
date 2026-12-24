@@ -291,4 +291,24 @@ class ParallelTest {
             }
         }
     }
+
+    @Test
+    fun parallelCallsWorkOnACopyOfTheInput() = runTest {
+        for (concurrency in listOf(1, Int.MAX_VALUE)) {
+            val input = mutableListOf(1, 2, 3)
+            val output = input.parallelMap(concurrency) { input.clear(); yield(); it * 10 }
+            assertEquals(listOf(10, 20, 30), output)
+
+            val other = mutableListOf(1, 2, 3)
+            var sum = 0
+            other.parallelForEach(concurrency) { other.clear(); yield(); sum += it }
+            assertEquals(6, sum)
+        }
+    }
+
+    @Test
+    fun parallelForEachValidatesConcurrency() = runTest {
+        assertFailsWith<IllegalArgumentException> { listOf(1).parallelForEach(concurrency = 0) { } }
+        assertFailsWith<IllegalArgumentException> { emptyList<Int>().parallelForEach(concurrency = -1) { } }
+    }
 }

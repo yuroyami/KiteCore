@@ -2,12 +2,18 @@
 
 package io.github.yuroyami.kitecore
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 
 class ProgressFutureJvmTest {
@@ -35,7 +41,7 @@ class ProgressFutureJvmTest {
                     current = null
                     // Let a report that is still running finish before the bar is read.
                     val seen = ticks
-                    while (ticks < seen + 2) Thread.onSpinWait()
+                    while (ticks < seen + 2) Thread.yield()
                     if (future.progress.value.fraction != 1f) belowFull++
                 }
             }
@@ -49,20 +55,30 @@ class ProgressFutureJvmTest {
 
     @Test
     fun theBarIsFullWhenAwaitReturns() {
-        // await() of the Deferred can return before the completion handler runs on its own thread.
+        // await() of the Deferred can return before the completion handlers have run. The block
+        // starts undispatched and adds a handler of its own before asyncWithProgress adds the one
+        // that fills the bar. While that first handler waits, the bar is not full yet.
         val scope = CoroutineScope(Dispatchers.Default)
-        var belowFull = 0
+        val gate = CompletableDeferred<Unit>()
+        val handlerRuns = CountDownLatch(1)
+        val releaseHandler = CountDownLatch(1)
         try {
-            runBlocking {
-                repeat(30_000) {
-                    val future = scope.asyncWithProgress { report(0.5f) }
-                    future.await()
-                    if (future.progress.value.fraction != 1f) belowFull++
+            val future = scope.asyncWithProgress(start = CoroutineStart.UNDISPATCHED) {
+                coroutineContext.job.invokeOnCompletion {
+                    handlerRuns.countDown()
+                    releaseHandler.await(10, TimeUnit.SECONDS)
                 }
+                report(0.5f)
+                gate.await()
             }
+            gate.complete(Unit)
+            assertTrue(handlerRuns.await(10, TimeUnit.SECONDS))
+            assertEquals(0.5f, future.progress.value.fraction)
+            runBlocking { future.await() }
+            assertEquals(1f, future.progress.value.fraction)
         } finally {
+            releaseHandler.countDown()
             scope.cancel()
         }
-        assertEquals(0, belowFull, "operations below 100% right after await()")
     }
 }
