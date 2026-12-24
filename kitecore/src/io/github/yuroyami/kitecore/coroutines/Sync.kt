@@ -11,6 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -110,7 +111,7 @@ public class SingleFlight<K, T> {
             // in the meantime. The block did its work, so the value must still reach the joiners.
             var finished: Result<T>? = null
             val outcome = try {
-                Result.success(runMarked(flight) { block().also { finished = Result.success(it) } })
+                Result.success(runMarked(flight) { block().also { if (hasNoChildren()) finished = Result.success(it) } })
             } catch (cause: Throwable) {
                 // Only for the cancellation of the caller. A coroutine that the block started can
                 // also fail after the block returned, and that failure counts.
@@ -149,6 +150,12 @@ public class SingleFlight<K, T> {
 }
 
 private object UninitializedValue
+
+/**
+ * `false` when the block started a coroutine in its own context that still runs. A cancellation of
+ * the caller stops that coroutine too, so the work is not done and the value must not be kept.
+ */
+private suspend fun hasNoChildren(): Boolean = currentCoroutineContext().job.children.none()
 
 /**
  * A lazy value whose initializer can suspend. Create one with [suspendLazy].
@@ -237,7 +244,7 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
             activeRun = token
             var finished: Any? = UninitializedValue
             try {
-                return runMarked(token) { initialize().also { finished = it } }.also { store(it) }
+                return runMarked(token) { initialize().also { if (hasNoChildren()) finished = it } }.also { store(it) }
             } catch (cause: CancellationException) {
                 // runMarked throws away the value of a finished initializer when the caller was
                 // cancelled in the meantime. Without this, the initializer would run twice.

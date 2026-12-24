@@ -570,4 +570,30 @@ class SyncTest {
         assertEquals(0, continued)
         assertEquals(1, lazyValue.valueOrNull())
     }
+
+    @Test
+    fun aValueIsNotKeptWhenTheCancellationStopsACoroutineOfTheBlock() = runTest {
+        var migrations = 0
+        val open: suspend () -> String = {
+            CoroutineScope(currentCoroutineContext()).launch { delay(100); migrations++ }
+            "db"
+        }
+        val lazyValue = suspendLazy(open)
+        val first = launch { lazyValue.get() }
+        delay(50)
+        first.cancel()
+        first.join()
+        assertFalse(lazyValue.isInitialized)
+        assertEquals("db", lazyValue.get())
+        assertEquals(1, migrations)
+
+        val flights = SingleFlight<String, String>()
+        val owner = launch { flights.run("k", open) }
+        runCurrent()
+        val joiner = async { flights.run("k", open) }
+        delay(50)
+        owner.cancel()
+        assertEquals("db", joiner.await())
+        assertEquals(2, migrations)
+    }
 }
