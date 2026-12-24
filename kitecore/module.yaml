@@ -134,4 +134,5 @@ plugins:
     includes: [ Module.md ]
     customStyleSheets: [ ../docs/api-theme/kite.css ]
     templatesDir: ../dokka-templates
+    coroutinesPackageList: ../build-plugins/dokka/package-lists/kotlinx.coroutines
     footerMessage: Apache-2.0 · KiteCore is part of the Kite family.

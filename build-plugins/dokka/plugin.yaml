@@ -14,7 +14,6 @@ tasks:
         - org.jetbrains.dokka:dokka-base:2.3.1
         - org.jetbrains.dokka:analysis-kotlin-symbols:2.3.1
       workDir: ${taskOutputDir}
-      outputDir: ${project.rootDir}/build/dokka/html
 
 commands:
   - name: dokka

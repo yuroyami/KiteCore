@@ -35,8 +35,11 @@ fun runDokka(
     @Input dokkaCli: Classpath,
     @Input dokkaPlugins: Classpath,
     @Output workDir: Path,
-    @Output outputDir: Path,
 ) {
+    check(settings.coroutinesPackageList.exists()) { "No file at ${settings.coroutinesPackageList}." }
+    // workDir is <build folder>/tasks/<this task>. No reference gives the build folder, which
+    // `--build-dir` can change.
+    val outputDir = workDir.toAbsolutePath().parent.parent.resolve("dokka/html")
     println("Dokka source directories offered by the build:")
     sources.sourceDirectories.forEach { println("  $it") }
 
@@ -70,7 +73,7 @@ fun runDokka(
                 externalDocumentationLinks = listOf(
                     ExternalDocumentationLink(
                         url = "https://kotlinlang.org/api/kotlinx.coroutines/",
-                        packageListUrl = "https://kotlinlang.org/api/kotlinx.coroutines/package-list",
+                        packageListUrl = settings.coroutinesPackageList.toUri().toString(),
                     )
                 ),
             )
