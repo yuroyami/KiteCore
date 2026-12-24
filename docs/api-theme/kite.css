@@ -490,17 +490,18 @@ td > code,
 }
 
 /* Prism tokens, tuned so Kotlin reads well in both themes. */
-.token.keyword { color: #b8399e; font-weight: 500; }
-.token.function { color: #4b6ef5; }
+.token.keyword { color: #a42d8b; font-weight: 500; }
+.token.function { color: #3557d6; }
 .token.string { color: #1a7f52; }
-.token.number { color: #b4761f; }
-.token.comment { color: var(--kite-ink-faint); font-style: normal; }
-.token.annotation, .token.builtin { color: #9161d6; }
+.token.number { color: #8f5a0f; }
+.token.comment { color: #636772; font-style: normal; }
+.token.annotation, .token.builtin { color: #7d4bc6; }
 
 html.theme-dark .token.keyword { color: #f08fd0; }
 html.theme-dark .token.function { color: #85a9ff; }
 html.theme-dark .token.string { color: #82d6a4; }
 html.theme-dark .token.number { color: #ecc07c; }
+html.theme-dark .token.comment { color: #9095a2; }
 html.theme-dark .token.annotation, html.theme-dark .token.builtin { color: #c6a4ff; }
 
 /* --- 7. Platform tabs and filters ---------------------------------------- */
@@ -535,14 +536,15 @@ html.theme-dark .token.annotation, html.theme-dark .token.builtin { color: #c6a4
 }
 
 /* Active (the default for all of them): legible, still quiet. */
-.platform-tag[data-active] {
+.platform-tag[data-active],
+#filter-section .platform-tag[data-active] {
     background: transparent;
     border-color: var(--kite-violet);
     color: var(--kite-violet);
 }
 
-/* Filtered out: clearly switched off. */
-.platform-tag:not([data-active]) {
+/* Filtered out: clearly switched off. Only the filter buttons have data-active, not the tags in the page. */
+#filter-section .platform-tag:not([data-active]) {
     opacity: 0.45;
     border-style: dashed;
 }
