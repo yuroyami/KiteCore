@@ -33,6 +33,10 @@ import kotlinx.coroutines.ensureActive
  *   is an ordinary failure. So a timeout of a `withTimeout` inside [block] is retried,
  *   as in the example.
  *
+ * ### Watch out
+ * - In a `flow { }` builder, call `emit` outside [block]. `first()` and `take()` stop a flow
+ *   with a [CancellationException] from `emit`, which would count as a failure to retry.
+ *
  * @param times the maximum number of attempts, first attempt included. At least 1.
  *   `times = 3` means one attempt and up to two retries.
  * @param initialDelay the pause after the first failure. Zero or more, and finite.
@@ -78,7 +82,8 @@ public suspend fun <T> retryWithBackoff(
  * Like [runCatching], but safe in suspend code: it never swallows the cancellation of the caller.
  *
  * Returns [Result.success] with the value of [block], or [Result.failure] with its
- * exception. Use it wherever you would write `runCatching` around a suspend call.
+ * exception. Use it where you would write `runCatching` around a suspend call, except
+ * around `emit` (see below).
  *
  * ### Example
  * ```kotlin
@@ -101,6 +106,10 @@ public suspend fun <T> retryWithBackoff(
  * - A [CancellationException] from inside [block], while the caller is still active,
  *   becomes [Result.failure]. Examples: the timeout of a `withTimeout` inside [block],
  *   or `await()` on a `Deferred` that other code cancelled.
+ *
+ * ### Watch out
+ * - In a `flow { }` builder, call `emit` outside [block]. `first()` and `take()` stop a flow
+ *   with a [CancellationException] from `emit`. When [block] catches it, the flow never stops.
  *
  * @see retryWithBackoff
  */

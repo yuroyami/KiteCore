@@ -44,10 +44,10 @@ val page = retryWithBackoff(times = 3, initialDelay = 500.milliseconds) {
 
 ```kotlin
 // Unsafe: a cancelled coroutine lands in the onFailure branch and keeps going.
-val result = runCatching { api.load() }
+val unsafe = runCatching { api.load() }
 
 // Safe: cancellation is rethrown; only ordinary failures become Result.failure.
-val result = runCatchingCancellable { api.load() }
+val safe = runCatchingCancellable { api.load() }
 ```
 
 ### runCatchingCancellable
@@ -66,6 +66,21 @@ suspend fun loadDashboard(): DashboardState {
 ```
 
 Only the caller's own cancellation is rethrown. A `CancellationException` that does not come from cancelling the caller becomes `Result.failure`. Examples are the `TimeoutCancellationException` of a `withTimeout` inside the block, and awaiting a `Deferred` that was cancelled elsewhere. When the caller is cancelled while the block runs, the cancellation is rethrown, even if the block turned it into another exception.
+
+Do not call `emit` inside `runCatchingCancellable` or `retryWithBackoff` in a `flow { }` builder. Operators such as `first()` and `take()` stop a flow with a `CancellationException` from `emit`, and that exception is not the caller's own cancellation. Make the value inside the block, and emit it outside:
+
+```kotlin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+
+val pages = flow {
+    while (true) {
+        val page = runCatchingCancellable { api.fetchPage() }
+        page.onSuccess { emit(it) }
+        delay(5.seconds)
+    }
+}
+```
 
 The receiver form mirrors the receiver form of `runCatching`:
 
@@ -112,12 +127,12 @@ val profileFlights = SingleFlight<String, Profile>()
 suspend fun profile(id: String): Profile =
     profileFlights.run(id) { api.fetchProfile(id) }
 // Three concurrent profile("42") calls produce one fetchProfile execution.
-// All three receive the same Profile, or the same failure thrown as is.
+// All three receive the same Profile, or the same failure.
 ```
 
-The first caller for a key runs the block in its own context; callers that arrive while that execution is in flight only wait. When the execution finishes the key is released, so the next caller starts a fresh one and completed keys hold no memory. `isInFlight(key)` and `inFlightKeyCount()` are snapshots. Cancellation: cancelling the executing caller cancels the shared execution, but joining callers do not inherit that cancellation; they race for a fresh execution instead. Cancelling a joining caller only stops its wait and rethrows. Flight cleanup runs in a `NonCancellable` context, so a cancelled execution never leaks its key.
+The first caller for a key runs the block in its own context; callers that arrive while that execution is in flight only wait. When the execution finishes the key is released, so the next caller starts a fresh one and completed keys hold no memory. `isInFlight(key)` and `inFlightKeyCount()` are snapshots. Cancellation: cancelling the executing caller cancels the shared execution, but joining callers do not inherit that cancellation; they race for a fresh execution instead. A block that still completes, for example inside `NonCancellable`, gives its value to all of them. Cancelling a joining caller only stops its wait and rethrows. Flight cleanup runs in a `NonCancellable` context, so a cancelled execution never leaks its key.
 
-A timeout inside the block is shared like any other failure; joining callers do not run the block again. A block must not call `run` with the same key, directly or from a coroutine it starts. That call fails fast with `IllegalStateException`, because it would wait for itself forever.
+A timeout inside the block is shared like any other failure; joining callers do not run the block again. A block must not call `run` with the same key, because that call waits for itself. The call fails fast with `IllegalStateException` when it comes from the block or from a coroutine that inherits its context. Other calls hang: from a coroutine of another scope or from `runBlocking`, and from two blocks that wait for each other.
 
 ## One-time async initialization: suspendLazy
 
@@ -133,9 +148,9 @@ suspend fun records(): List<Record> = database.get().queryAll()
 // lazy. Use SingleFlight when concurrent callers should share a failure.
 ```
 
-A failed initialization is not cached: the failure propagates to the caller that ran it, and the next `get()` runs the initializer again. `isInitialized` and `valueOrNull()` never suspend; for a nullable `T`, a stored `null` is indistinguishable from the uninitialized state through `valueOrNull()`, so check `isInitialized` to tell them apart. Cancellation: cancelling the initializing caller stops the initializer and leaves the value uninitialized, so the next caller retries; cancelling a waiting caller only stops its wait and rethrows.
+A failed initialization is not cached: the failure propagates to the caller that ran it, and the next `get()` runs the initializer again. `isInitialized` and `valueOrNull()` never suspend; for a nullable `T`, a stored `null` is indistinguishable from the uninitialized state through `valueOrNull()`, so check `isInitialized` to tell them apart. Cancellation: cancelling the initializing caller stops the initializer and leaves the value uninitialized, so the next caller retries, but an initializer that still completes stores its value; cancelling a waiting caller only stops its wait and rethrows.
 
-Calling `get()` from inside the initializer, directly or from a coroutine it starts, fails fast with `IllegalStateException` instead of waiting for itself forever.
+The initializer must not call `get()` on the same instance, because that call waits for itself. It fails fast with `IllegalStateException` when it comes from the initializer or from a coroutine that inherits its context. Other calls hang: from a coroutine of another scope or from `runBlocking`, and from two initializers that wait for each other.
 
 ## Reference
 
