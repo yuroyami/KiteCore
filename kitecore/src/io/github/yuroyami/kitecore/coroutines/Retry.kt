@@ -36,6 +36,7 @@ import kotlinx.coroutines.ensureActive
  * ### Watch out
  * - In a `flow { }` builder, call `emit` outside [block]. `first()` and `take()` stop a flow
  *   with a [CancellationException] from `emit`, which would count as a failure to retry.
+ * - Java code cannot call it, because of its `Duration` parameters.
  *
  * @param times the maximum number of attempts, first attempt included. At least 1.
  *   `times = 3` means one attempt and up to two retries.

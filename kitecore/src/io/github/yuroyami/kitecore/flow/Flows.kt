@@ -44,6 +44,7 @@ import kotlinx.coroutines.sync.Semaphore
  *   collector makes the effective window longer.
  * - The timer of the window needs a free thread. When the upstream blocks the only thread,
  *   only the first value passes. The `sample` operator has the same limit.
+ * - Java code cannot call it, because of its `Duration` parameter.
  *
  * @param window how long to drop values after each emitted value. Must be positive.
  * @throws IllegalArgumentException if [window] is zero or negative.

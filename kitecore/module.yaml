@@ -99,7 +99,7 @@ settings@web:
 # toolchain passes its own test name first and the flags above last, so without a block the test
 # klib gets the name of the library klib. The test link then fails with "The same
 # 'unique_name=io.github.yuroyami:kitecore' found in more than one library" (checked on Kotlin
-# Toolchain 0.14.1 for wasmJs and macosArm64). The compiler warns that a flag is passed twice.
+# Toolchain 0.15.0 for wasmJs, and on 0.14.1 for macosArm64). The compiler warns that a flag is passed twice.
 test-settings@iosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecore_test, -Xshort-module-name=kitecore_test ]
