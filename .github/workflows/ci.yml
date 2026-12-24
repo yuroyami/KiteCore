@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels the old run. Every commit of main gets a complete run.
+# A new push to a pull request cancels the old run. Every push to main gets a complete run.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -38,7 +38,10 @@ jobs:
       - name: Cache the Kotlin Toolchain downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/JetBrains/Kotlin
+          # The toolchain downloads Chrome for the Wasm tests into the second folder.
+          path: |
+            ~/.cache/JetBrains/Kotlin
+            ~/.cache/ms-playwright
           key: kotlin-toolchain-ci-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
           restore-keys: kotlin-toolchain-ci-${{ runner.os }}-
       - name: Build (JVM, Android, JS, Wasm)

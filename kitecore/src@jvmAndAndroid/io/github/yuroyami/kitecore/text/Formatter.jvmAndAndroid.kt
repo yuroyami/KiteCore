@@ -15,7 +15,7 @@ package io.github.yuroyami.kitecore.text
  * first value with KiteCore, write `format(locale as Any)`.
  */
 @Deprecated(
-    "KiteCore's format has no locale. Call java.lang.String.format(locale, pattern, ...) instead.",
+    "KiteCore's format has no locale. Call String.format(locale, pattern, ...) instead.",
     level = DeprecationLevel.ERROR,
 )
 public fun String.format(locale: java.util.Locale, vararg args: Any?): String =

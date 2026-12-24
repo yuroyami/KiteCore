@@ -492,7 +492,8 @@ td > code,
 /* Prism tokens, tuned so Kotlin reads well in both themes. */
 .token.keyword { color: #a42d8b; font-weight: 500; }
 .token.function { color: #3557d6; }
-.token.string { color: #1a7f52; }
+.token.string { color: #17734a; }
+.token.punctuation, .token.operator { color: #636772; background: none; }
 .token.number { color: #8f5a0f; }
 .token.comment { color: #636772; font-style: normal; }
 .token.annotation, .token.builtin { color: #7d4bc6; }
@@ -502,6 +503,7 @@ html.theme-dark .token.function { color: #85a9ff; }
 html.theme-dark .token.string { color: #82d6a4; }
 html.theme-dark .token.number { color: #ecc07c; }
 html.theme-dark .token.comment { color: #9095a2; }
+html.theme-dark .token.punctuation, html.theme-dark .token.operator { color: #a9adba; }
 html.theme-dark .token.annotation, html.theme-dark .token.builtin { color: #c6a4ff; }
 
 /* --- 7. Platform tabs and filters ---------------------------------------- */

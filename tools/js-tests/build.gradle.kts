@@ -60,6 +60,8 @@ if (providers.gradleProperty("optimized").isPresent) {
 }
 
 // Mocha and webpack ask for versions with known advisories. Only the tests use these packages.
+// After a change here, delete tools/js-tests/build/js and run kotlinUpgradeYarnLock. With the old folder,
+// Gradle does not see the change and writes the old versions into yarn.lock.
 plugins.withType<YarnPlugin> {
     the<YarnRootExtension>().apply {
         resolution("serialize-javascript", "7.1.6")

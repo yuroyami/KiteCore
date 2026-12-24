@@ -79,9 +79,11 @@ fun checkAndroidApi(
     @Input androidSources: Path,
 ) {
     if (!androidSources.exists()) return
-    val declaration = Regex("""^\s*(@\S+\s+)*public\s""")
+    // Raw strings, strings, block comments and line comments. Their line breaks stay, for the line numbers.
+    val ignored = Regex("\"{3}[\\s\\S]*?\"{3}|\"(\\\\.|[^\"\\\\\\n])*\"|/\\*[\\s\\S]*?\\*/|//.*")
+    val declaration = Regex("""\bpublic\b""")
     val found = androidSources.walk().filter { it.extension == "kt" }.sorted().flatMap { file ->
-        file.readText().lines().withIndex()
+        file.readText().replace(ignored) { match -> match.value.filter { it == '\n' } }.lines().withIndex()
             .filter { declaration.containsMatchIn(it.value) }
             .map { "$file:${it.index + 1}: ${it.value.trim()}" }
     }.toList()
