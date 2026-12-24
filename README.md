@@ -52,7 +52,7 @@ An `async` that also publishes its progress as a `StateFlow`, with phases and we
 <td width="33%" valign="top">
 
 **`WeakRef`**<br>
-A weak reference in common code, backed by the real weak reference of each platform.
+A weak reference in common code. It uses the weak reference of the platform.
 
 </td>
 </tr>
@@ -96,8 +96,9 @@ val download = scope.asyncWithProgress {
     "done"
 }
 
-launch { download.progress.collect { println("%.0f%%".format((it.fraction ?: 0f) * 100)) } }
+val bar = launch { download.progress.collect { println("%.0f%%".format((it.fraction ?: 0f) * 100)) } }
 download.await()
+bar.cancel()   // a StateFlow never ends, so its collector does not either
 
 println(Platform.current)   // "Android 15 (API 35) (Google Pixel 8)"
 ```
@@ -187,10 +188,12 @@ val open = scope.asyncWithProgress {
     loadPages(header) { done, total -> load.report(done, total) }
 }
 
-launch { open.progress.collect { render(it.fraction, it.phase) } }   // or collectAsState() in Compose
+val bar = launch { open.progress.collect { render(it.fraction, it.phase) } }   // or collectAsState() in Compose
 val document = open.await()
+bar.cancel()
 ```
 
+- `progress` never ends, so cancel its collector after `await()`.
 - On success, the progress goes to 1. On failure or cancellation, it stays at its last value.
 - A report that arrives after the operation ends has no effect.
 - Take each `slice` when its step starts. A named slice reports its start at once, so
@@ -206,10 +209,12 @@ val ref = WeakRef(bitmap)
 ref.get()   // null after the garbage collector takes the bitmap
 ```
 
-The JVM, Android, Apple and JS (ES2021 and later) hold the object weakly. On JS, strings,
-booleans and numbers other than `Long` are held strongly. Wasm has no
-weak reference, so there `WeakRef` holds the object strongly and `WeakRef.isWeakSupported`
-is `false`.
+Every target holds the object weakly. Only a JS runtime older than ES2021 has no weak
+reference. There, JS and Wasm hold the object strongly, and `WeakRef.isWeakSupported` is `false`.
+
+Use it for objects of your own classes. Numbers, `Char`, unsigned types and value classes have no
+stable identity: `get()` can return `null` while you still have the value. On JS, strings, booleans
+and most numbers are held strongly.
 
 ### Find out where the code runs with `Platform.current`
 
@@ -309,11 +314,11 @@ read it.
 | Topic | What to expect |
 | --- | --- |
 | `ioDispatcher` on the web | The block runs on the calling thread. No dispatcher can run Kotlin code in a Web Worker. |
-| `WeakRef` | It holds strongly on Wasm and on JS runtimes older than ES2021. On JS, strings, booleans and numbers other than `Long` are held strongly. Check `WeakRef.isWeakSupported`. |
+| `WeakRef` | It holds strongly on JS runtimes older than ES2021. Check `WeakRef.isWeakSupported`. Do not use it for numbers, `Char`, unsigned types, value classes and, on JS, strings and booleans. |
 | `Platform` | The strings come from the host and can be empty. Do not parse them for version checks. |
 | `String.format` | No `%t` date and time conversions, and no locale other than the neutral one. The last digits of a `Float` or `Double` in `%s` can differ from Java outside the JVM. |
 | `String.format` on JS | `Byte`, `Short`, `Int`, `Float` and `Double` are one type inside a vararg, so the conversion decides. `Float` values are formatted with the precision of `Double`, and `%s` and `%h` of numbers differ from Java. |
-| API stability | Explicit API mode and the committed ABI dumps of the JVM and the klibs make every signature change visible. They do not make the API stable before 1.0. |
+| API stability | Explicit API mode and the committed ABI dumps of the JVM and the klibs make every signature change visible. The Android artifact has no public API of its own beside that of the JVM. The dumps do not make the API stable before 1.0. |
 
 </details>
 
@@ -321,8 +326,8 @@ read it.
 
 The shared tests run on each of six targets: the JVM, the Android host, the iOS simulator,
 macOS, Wasm and JS in Node and a browser. More tests cover cases that only
-some targets have, for example the garbage collection of a `WeakRef`. The Kotlin Toolchain cannot run JS tests yet, so a small Gradle build in
-`tools/js-tests` runs them. The `iosArm64` and `iosX64` targets are compiled but not tested. Every public function
+some targets have, for example the garbage collection of a `WeakRef`. The Kotlin Toolchain
+cannot run JS tests yet, so a small Gradle build in `tools/js-tests` runs them. The `iosArm64` and `iosX64` targets are compiled but not tested. Every public function
 and class has a test.
 
 `String.format` is checked against `java.util.Formatter` itself. A seeded test compares

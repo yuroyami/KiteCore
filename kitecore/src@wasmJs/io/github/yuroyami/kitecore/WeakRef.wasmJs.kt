@@ -1,26 +1,43 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package io.github.yuroyami.kitecore
 
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
+import kotlin.js.JsReference
+import kotlin.js.get
+import kotlin.js.js
+import kotlin.js.toJsReference
+import kotlin.js.unsafeCast
+
 /*
- * Kotlin/Wasm has no weak-reference primitive: the stdlib ships only the strong
- * JsReference<T> handle, and a JS WeakRef cannot hold a wasm-GC object (the
- * lifetime of its wrapper is not tied to the Kotlin object).
- * WeakRef holds its referent strongly here and reports
- * isWeakSupported = false. get() returns the referent until clear(); callers
- * that need real weakness must gate on the flag.
+ * A Kotlin object is a WebAssembly GC object. JavaScript sees it as an opaque object with a stable
+ * identity, and its garbage collector manages it. So the ES2021 WeakRef can hold it weakly.
  */
+
+/** Returns `null` when the runtime has no `WeakRef`, or has one that does not take a Wasm object. */
+private fun newWeakRefOrNull(o: JsAny): JsAny? =
+    js("{ try { return new WeakRef(o); } catch (e) { return null; } }")
+
+// deref() returns undefined after a collection.
+private fun deref(ref: JsAny): JsAny? =
+    js("{ const value = ref.deref(); return value === undefined ? null : value; }")
+
 public actual class WeakRef<T : Any> actual constructor(referred: T) {
 
-    private var strong: T? = referred
+    private var ref: JsAny? = newWeakRefOrNull(referred.toJsReference())
+    private var strong: T? = if (ref == null) referred else null
 
-    public actual fun get(): T? = strong
+    public actual fun get(): T? = strong ?: ref?.let { deref(it) }?.unsafeCast<JsReference<T>>()?.get()
 
     public actual fun clear() {
+        ref = null
         strong = null
     }
 
     public actual companion object {
-        public actual val isWeakSupported: Boolean = false
+        public actual val isWeakSupported: Boolean = newWeakRefOrNull(Any().toJsReference()) != null
     }
 }

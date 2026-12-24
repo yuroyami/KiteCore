@@ -1,6 +1,6 @@
 # Weak references
 
-`WeakRef<T>` holds a referent without preventing garbage collection, behind one API across every KiteCore target. Where the platform has no weak primitive, it degrades to a strong hold and says so through `isWeakSupported`.
+`WeakRef<T>` holds a referent without preventing garbage collection, behind one API across every KiteCore target. Only a JavaScript runtime older than ES2021 has no weak reference. There it holds the referent strongly, and `isWeakSupported` is `false`.
 
 ## Create one and read it back
 
@@ -21,7 +21,17 @@ class ThumbnailHolder {
 }
 ```
 
-Always handle the `null` branch. On weak platforms, collection can happen at any point after the last strong reference to the referent dies.
+Always handle the `null` branch. Collection can happen at any point after the last strong reference to the referent dies.
+
+Use `WeakRef` for objects of your own classes. Numbers, `Char`, unsigned types and value classes have no stable identity: the call puts the value into a new object that only the `WeakRef` knows. So `get()` can return `null` while you still have the value.
+
+```kotlin
+val number = 12345678
+val ref = WeakRef(number)
+// After a garbage collection on the JVM, ref.get() is null, although number is still in use.
+```
+
+To hold such a value weakly, put it into a class of your own.
 
 ## Drop the referent early
 
@@ -33,7 +43,7 @@ weak.clear()
 check(weak.get() == null)
 ```
 
-`clear()` matters most on the strong-hold platforms (Wasm, pre-ES2021 JS): there it is the only way to release the referent.
+`clear()` matters most where the referent is held strongly (a runtime older than ES2021): there it is the only way to release the referent.
 
 ## Gate correctness on isWeakSupported
 
@@ -43,11 +53,11 @@ check(weak.get() == null)
 import io.github.yuroyami.kitecore.WeakRef
 
 val cache: DocumentCache =
-    if (WeakRef.isWeakSupported) WeakDocumentCache()    // entries vanish under memory pressure
+    if (WeakRef.isWeakSupported) WeakDocumentCache()    // entries can go at any collection
     else BoundedDocumentCache(maxEntries = 8)           // bounded by count instead
 ```
 
-Without the gate, `WeakRef` still never crashes: on strong-hold platforms it behaves like a plain holder whose `get()` returns non-`null` until `clear()`. What you lose is the memory reclamation, so ungated code must not rely on entries disappearing.
+Without the gate, `WeakRef` still never crashes: where the referent is held strongly, it behaves like a plain holder whose `get()` returns non-`null` until `clear()`. What you lose is the memory reclamation, so ungated code must not rely on entries disappearing.
 
 ## Per-target semantics
 
@@ -55,13 +65,10 @@ Without the gate, `WeakRef` still never crashes: on strong-hold platforms it beh
 |---|---|---|
 | JVM, Android | `java.lang.ref.WeakReference` | `true` |
 | iOS, macOS | `kotlin.native.ref.WeakReference` | `true` |
-| JS on an ES2021+ runtime | the JS `WeakRef` global | `true` |
-| JS on an older runtime | strong hold | `false` |
-| wasmJs | strong hold | `false` |
+| JS and Wasm, in a runtime with ES2021 | the JavaScript `WeakRef` | `true` |
+| JS and Wasm, in an older runtime | strong hold | `false` |
 
-Two JS details:
+Two details of the web targets:
 
-- Referents backed by JS primitives (`String`, `Boolean`, boxed numbers) are not valid targets for the JS `WeakRef` global, so they are held strongly even when `isWeakSupported` is `true`. A `Long` is an object on JS, so it is held weakly. Wrap such values in your own class when weakness matters.
+- On JS, strings, booleans and numbers other than `Long` are JavaScript primitives. A JavaScript `WeakRef` cannot hold them, so they are held strongly even when `isWeakSupported` is `true`.
 - `isWeakSupported` reflects the runtime and is detected once at load time.
-
-On Kotlin/Wasm no weak primitive exists at all: the referent is always held strongly, `isWeakSupported` is `false`, and `get()` returns non-`null` until `clear()`.

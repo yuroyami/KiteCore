@@ -20,18 +20,19 @@ package io.github.yuroyami.kitecore
  * | Target | Weak? |
  * | --- | --- |
  * | JVM, Android, iOS, macOS | Yes, backed by the platform weak reference |
- * | JS, ES2021 and later | Yes, backed by the JS `WeakRef`, except for strings, booleans and numbers |
- * | JS before ES2021 | No, it holds the referent strongly |
- * | Wasm | No, it holds the referent strongly |
+ * | JS and Wasm, in a runtime with ES2021 | Yes, backed by the JavaScript `WeakRef` |
+ * | JS and Wasm, in an older runtime | No, it holds the referent strongly |
  *
  * ### Watch out
  * - Always handle the `null` from [get]. The collector can free the referent at any
  *   time after the last strong reference is gone.
  * - Where the referent is held strongly, only [clear] frees it. If your design needs
  *   the memory back, check [isWeakSupported].
- * - On JS, strings, booleans and boxed numbers are held strongly even when
- *   [isWeakSupported] is `true`. A `Long` is an object on JS, so it is held weakly. Wrap a
- *   value in your own class when that matters.
+ * - Numbers, `Char`, unsigned types and value classes have no stable identity. The call puts
+ *   such a value into a new object that only the `WeakRef` knows, so [get] can return `null`
+ *   while you still have the value. Put the value into a class of your own instead.
+ * - On JS, strings, booleans and numbers other than `Long` are held strongly, even when
+ *   [isWeakSupported] is `true`.
  *
  * @param referred the referent.
  */
@@ -47,7 +48,7 @@ public expect class WeakRef<T : Any>(referred: T) {
          * `true` when this platform has real weak references, so the collector can free
          * a referent.
          *
-         * `false` on Wasm and on JS runtimes older than ES2021. There [WeakRef] holds
+         * `false` only on JS and Wasm, in a runtime older than ES2021. There [WeakRef] holds
          * its referent strongly, and [get] returns it until [clear].
          *
          * ```kotlin

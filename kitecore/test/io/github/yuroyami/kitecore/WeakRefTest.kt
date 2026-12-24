@@ -39,8 +39,7 @@ class WeakRefTest {
     }
 
     @Test
-    fun isWeakSupported_is_false_only_on_wasm() {
-        val expected = Platform.current.family != PlatformFamily.WASM
-        assertEquals(expected, WeakRef.isWeakSupported)
+    fun isWeakSupported_is_true_on_every_target_of_the_tests() {
+        assertTrue(WeakRef.isWeakSupported)
     }
 }
