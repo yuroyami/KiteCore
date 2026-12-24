@@ -15,11 +15,15 @@ tasks:
       builtDump: ${tasks.dump.action.dumpFile}
       committedDump: ${tasks.check.action.committedDump}
 
+  checkAndroid:
+    action: !io.github.yuroyami.buildplugins.abi.checkAndroidApi
+      moduleName: ${module.name}
+      androidSources: ${module.rootDir}/src@android
+
   dumpKlib:
     action: !io.github.yuroyami.buildplugins.abi.dumpKlibAbi
       moduleName: ${module.name}
       platforms: ${pluginSettings.klibPlatforms}
-      buildDir: ${project.rootDir}/build
       dumpFile: ${taskOutputDir}/klib.api
 
   checkKlib:
@@ -36,6 +40,8 @@ tasks:
 checks:
   - name: abi
     performedBy: check
+  - name: androidApi
+    performedBy: checkAndroid
   # Run `./kotlin build` for every platform in klibPlatforms first.
   - name: klibAbi
     performedBy: checkKlib

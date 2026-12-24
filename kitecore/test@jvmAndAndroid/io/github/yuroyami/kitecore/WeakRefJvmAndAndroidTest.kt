@@ -5,7 +5,7 @@ package io.github.yuroyami.kitecore
 import kotlin.test.Test
 import kotlin.test.fail
 
-class WeakRefJvmTest {
+class WeakRefJvmAndAndroidTest {
 
     @Test
     fun theCollectorFreesAReferentWithoutStrongReferences() {

@@ -16,7 +16,6 @@ import kotlin.io.path.createParentDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
-import kotlin.io.path.Path
 import kotlin.io.path.readText
 import kotlin.io.path.walk
 import kotlin.io.path.writeText
@@ -69,6 +68,29 @@ private fun compareDumps(moduleName: String, builtDump: Path, committedDump: Pat
     )
 }
 
+/**
+ * Fails when a source folder of [androidSources] declares public API. No dump covers the Android classes.
+ * The JVM dump covers the folders that the JVM shares with Android, so public Android code belongs there.
+ * The module uses the explicit API mode, so each public declaration has the `public` keyword.
+ */
+@TaskAction
+fun checkAndroidApi(
+    moduleName: String,
+    @Input androidSources: Path,
+) {
+    if (!androidSources.exists()) return
+    val declaration = Regex("""^\s*(@\S+\s+)*public\s""")
+    val found = androidSources.walk().filter { it.extension == "kt" }.sorted().flatMap { file ->
+        file.readText().lines().withIndex()
+            .filter { declaration.containsMatchIn(it.value) }
+            .map { "$file:${it.index + 1}: ${it.value.trim()}" }
+    }.toList()
+    check(found.isEmpty()) {
+        "Public Android API of $moduleName that no ABI dump covers. Move it to a folder that the JVM shares, " +
+            "such as src@jvmAndAndroid.\n" + found.joinToString("\n")
+    }
+}
+
 /** Overwrites the committed dump with the built one. */
 @TaskAction
 fun updateJvmAbi(
@@ -86,17 +108,18 @@ fun updateJvmAbi(
 fun dumpKlibAbi(
     moduleName: String,
     platforms: List<String>,
-    // A String, not an @Input Path: the build folder holds this task's own output.
-    buildDir: String,
     @Output dumpFile: Path,
 ) {
+    // dumpFile is <build folder>/tasks/<this task>/klib.api. No reference gives the build folder,
+    // which `--build-dir` can change.
+    val tasksDir = dumpFile.toAbsolutePath().parent.parent
     val tools = AbiTools.getInstance(AbiTools::class.java.classLoader)
     val merged: KlibDump = tools.createKlibDump()
     for (platform in platforms) {
         val task = platform.replaceFirstChar { it.uppercase() }
         // Native platforms compile a debug and a release klib. Web platforms compile one.
         val klib = listOf("_${moduleName}_compile${task}Debug", "_${moduleName}_compile$task")
-            .map { Path(buildDir, "tasks", it, "$moduleName.klib") }
+            .map { tasksDir.resolve(it).resolve("$moduleName.klib") }
             .firstOrNull { it.exists() }
             ?: error("No $platform klib of $moduleName. Run `./kotlin build -p $platform` first.")
         val dump = tools.extractKlibAbi(klib.toFile())

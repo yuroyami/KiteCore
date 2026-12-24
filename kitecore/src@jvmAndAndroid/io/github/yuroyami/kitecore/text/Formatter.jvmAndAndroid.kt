@@ -1,5 +1,8 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+// The name that this class always had in the JVM artifact.
+@file:JvmName("Formatter_jvmKt")
+
 package io.github.yuroyami.kitecore.text
 
 /**
@@ -8,7 +11,7 @@ package io.github.yuroyami.kitecore.text
  * The parameter is not nullable on purpose: a `Locale?` guard would also stop `format(null)`.
  * So a `Locale?` argument is not stopped, and KiteCore prints it as the first value.
  *
- * Call `java.lang.String.format(locale, pattern, ...)` instead. To print a `Locale` as the
+ * Call `String.format(locale, pattern, ...)`, the function of the JVM, instead. To print a `Locale` as the
  * first value with KiteCore, write `format(locale as Any)`.
  */
 @Deprecated(

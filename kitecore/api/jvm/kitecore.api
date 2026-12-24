@@ -1,6 +1,16 @@
-public final class io/github/yuroyami/kitecore/IoDispatcher_jvmKt {
+public final class io/github/yuroyami/kitecore/IoDispatcherKt {
 	public static final fun getIoDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 	public static final fun installIoDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)V
+}
+
+public final class io/github/yuroyami/kitecore/IoDispatcher_androidKt {
+	public static final synthetic fun getIoDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
+	public static final synthetic fun installIoDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)V
+}
+
+public final class io/github/yuroyami/kitecore/IoDispatcher_jvmKt {
+	public static final synthetic fun getIoDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
+	public static final synthetic fun installIoDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)V
 }
 
 public final class io/github/yuroyami/kitecore/KiteCore {

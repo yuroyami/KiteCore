@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MutableStateFlow` of its own, which costs one coroutine for each collector.
 - `String.format` is about 10 KB smaller on JS. The slow fallback of the digit search was never used
   and is now part of the tests.
+- On Wasm, `WeakRef` holds its object weakly, through the JavaScript `WeakRef`. Before, it held it
+  strongly. `WeakRef.isWeakSupported` is `true` there, except in a runtime older than ES2021. Code
+  that relied on the strong hold must keep its own reference.
+- On the JVM and Android, `ioDispatcher` and `installIoDispatcher` are in the class `IoDispatcherKt`.
+  Java code must use this name. Compiled code still finds the old classes.
 
 ### Fixed
 
@@ -32,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `String.format` checks the whole pattern before it uses an argument, as Java does. An invalid
   pattern no longer calls `toString()` of the arguments first.
 - On JS, `String.format` with a very large precision is no longer slow.
+- A library that was compiled against the JVM artifact no longer fails in an Android app with
+  `NoClassDefFoundError: IoDispatcher_jvmKt`.
+- `Platform.osVersion` names Bun and Deno instead of Node, and a global `process` that is `null` no
+  longer makes `Platform.current` throw.
 
 ## [0.3.1] - 2026-12-06
 

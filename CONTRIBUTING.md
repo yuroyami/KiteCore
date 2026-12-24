@@ -19,16 +19,18 @@ repository root downloads the toolchain, the JDKs and the other tools on the fir
 - Apple targets build and run their tests only on macOS with Xcode.
 - The Wasm tests run in a headless Chrome that the toolchain downloads.
 - The toolchain cannot run JS tests yet, and it runs the Wasm tests only in a browser. Run the
-  JS tests (Node and headless Chrome) and the Wasm tests in Node with Gradle 9.9.3 or later:
+  JS tests (Node and headless Chrome) and the Wasm tests in Node with Gradle 9.9.4 or later:
   `gradle -p tools/js-tests jsTest wasmJsNodeTest`. Remove `tools/js-tests` when
   `./kotlin test` covers both.
-- `./kotlin check` runs every test twice: once for the debug build and once for the release build.
+- `./kotlin check` runs the tests of Android and of the Kotlin/Native targets twice: once for the
+  debug build and once for the release build.
 
 ## Rules
 
 - **Public API is guarded.** Explicit API mode is on, and two ABI dumps are committed:
   - `kitecore/api/jvm/kitecore.api` holds the JVM API. `./kotlin check abi` compares it with
-    the build. `./kotlin do updateAbi` writes it.
+    the build. `./kotlin do updateAbi` writes it. No dump covers the Android classes, so public
+    Android code belongs into `src@jvmAndAndroid`. `./kotlin check androidApi` checks this.
   - `kitecore/api/kitecore.klib.api` holds the klib API of iOS, macOS, JS and Wasm, and the
     unique name of the klibs. `./kotlin check klibAbi` compares it with the build, and
     `./kotlin do updateKlibAbi` writes it. Both read the klibs from the build folder, so run
