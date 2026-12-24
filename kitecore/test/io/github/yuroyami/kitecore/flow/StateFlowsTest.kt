@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onSubscription
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StateFlowsTest {
@@ -177,5 +180,53 @@ class StateFlowsTest {
         val derived = MutableStateFlow(Double.NaN).mapState { runs++; it }
         repeat(10) { derived.value }
         assertEquals(1, runs)
+    }
+
+    @Test
+    fun onSubscriptionRunsForEveryDerivedState() = runTest {
+        val a = MutableStateFlow(1)
+        val b = MutableStateFlow(10)
+        val states = listOf(a.mapState { it }, combineStates(a, b) { x, _ -> x }, combineStates(a, b, b) { x, _, _ -> x })
+        for (state in states) {
+            val seen = mutableListOf<Int>()
+            val job = launch { state.onSubscription { emit(-1) }.collect { seen += it } }
+            runCurrent()
+            job.cancel()
+            assertEquals(listOf(-1, 1), seen)
+        }
+    }
+
+    @Test
+    fun aSlowCollectorSkipsOldValues() = runTest {
+        val source = MutableStateFlow(0)
+        val other = MutableStateFlow(0)
+        val states = listOf(
+            source.mapState { it },
+            combineStates(source, other) { x, _ -> x },
+            combineStates(source, other, other) { x, _, _ -> x },
+            combineStates(source, other, other, other) { x, _, _, _ -> x },
+        )
+        val seen = states.map { mutableListOf<Int>() }
+        val jobs = states.mapIndexed { index, state -> launch { state.collect { seen[index] += it; delay(100) } } }
+        runCurrent()
+        repeat(35) { delay(10); source.value++ }
+        delay(1000)
+        jobs.forEach { it.cancel() }
+        // The value is read once each 100 ms, right before or after the change at the same moment.
+        for (values in seen) {
+            assertEquals(5, values.size, "$values")
+            assertEquals(35, values.last())
+            values.dropLast(1).forEachIndexed { index, value -> assertTrue(value in index * 10 - 1..index * 10, "$values") }
+        }
+    }
+
+    @Test
+    fun aFailingTransformFailsTheCollector() = runTest {
+        val source = MutableStateFlow(1)
+        val state = combineStates(source, MutableStateFlow(0)) { x, _ -> check(x < 2) { "boom" }; x }
+        val outcome = async { runCatching { state.collect { } } }
+        runCurrent()
+        source.value = 2
+        assertEquals("boom", outcome.await().exceptionOrNull()?.message)
     }
 }

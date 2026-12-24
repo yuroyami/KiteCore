@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The build moves to the Kotlin Toolchain 0.15.0. The Wasm artifact is `kitecore-wasm-js` again, instead of
   `kitecore-wasmjs`. Gradle finds it through the module metadata. Only a direct dependency on
   `kitecore-wasmjs` must change.
+- `mapState`, `combineStates` and `ProgressFuture.progress` run each collector through a
+  `MutableStateFlow` of its own, which costs one coroutine for each collector.
 
 ### Fixed
 
@@ -21,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the initializer left behind.
 - `mapAsync` closes its upstream when the collector is cancelled before it starts, reports an
   exception from the cleanup of the upstream, and no longer reads one value too far ahead.
+- `combineStates` gives a slow collector the latest value instead of old ones.
+- `onSubscription` works on `mapState`, `combineStates` and `ProgressFuture.progress`. Before, its
+  action never ran.
 
 ## [0.3.1] - 2026-12-06
 

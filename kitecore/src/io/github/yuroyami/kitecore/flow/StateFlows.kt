@@ -4,13 +4,15 @@ package io.github.yuroyami.kitecore.flow
 
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Like [map][kotlinx.coroutines.flow.map] for a [StateFlow], but the result is still a
@@ -31,8 +33,10 @@ import kotlinx.coroutines.flow.map
  * ### Watch out
  * - [transform] must depend only on the source value. The result is stored until the
  *   source changes. Keep [transform] fast, and free of side effects.
- * - Collectors get a new value only when the result changes by `equals`.
- * - Each collector runs its own copy of the pipeline. When many collectors share a
+ * - Collectors get a new value only when the result changes by `equals`. As with every
+ *   `StateFlow`, a slow collector skips the values in between and gets the latest one.
+ * - Nothing runs until something collects. Then each collector runs its own copy of the
+ *   pipeline in one child coroutine, which ends with the collector. When many collectors share a
  *   derived value, use `map(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`.
  * - The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.11.0.
  *
@@ -59,10 +63,14 @@ public fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> {
  *
  * The rules are the same as for [mapState]: [transform] must depend only on the source
  * values, and the result is stored until a source changes. Each collector runs its own copy
- * of the pipeline, and `combineStates` starts one coroutine for each source and collector.
+ * of the pipeline in child coroutines: one, and one more for each source.
  * When many collectors share a derived value, use
  * `combine(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`. There are
  * overloads for three and four sources.
+ *
+ * On several threads, a collector can see a new value of one source together with an old value
+ * of another, as with [combine][kotlinx.coroutines.flow.combine]. When both values come from
+ * the same source, make them in one [mapState].
  *
  * The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.11.0.
  */
@@ -75,7 +83,7 @@ public fun <A, B, R> combineStates(
     DerivedStateFlow(
         sources = arrayOf(a, b),
         transform = { inputs -> transform(inputs[0] as A, inputs[1] as B) },
-        pipeline = { derived -> combine(a, b) { x, y -> derived.outputFor(arrayOf(x, y)) } },
+        pipeline = { derived -> combine(a, b) { _, _ -> derived.value } },
     )
 
 /** The three-source form of [combineStates]. The same rules apply. */
@@ -89,7 +97,7 @@ public fun <A, B, C, R> combineStates(
     DerivedStateFlow(
         sources = arrayOf(a, b, c),
         transform = { inputs -> transform(inputs[0] as A, inputs[1] as B, inputs[2] as C) },
-        pipeline = { derived -> combine(a, b, c) { x, y, z -> derived.outputFor(arrayOf(x, y, z)) } },
+        pipeline = { derived -> combine(a, b, c) { _, _, _ -> derived.value } },
     )
 
 /** The four-source form of [combineStates]. The same rules apply. */
@@ -104,7 +112,7 @@ public fun <A, B, C, D, R> combineStates(
     DerivedStateFlow(
         sources = arrayOf(a, b, c, d),
         transform = { inputs -> transform(inputs[0] as A, inputs[1] as B, inputs[2] as C, inputs[3] as D) },
-        pipeline = { derived -> combine(a, b, c, d) { w, x, y, z -> derived.outputFor(arrayOf(w, x, y, z)) } },
+        pipeline = { derived -> combine(a, b, c, d) { _, _, _, _ -> derived.value } },
     )
 
 // StateFlow needs an opt-in to implement. The opt-in stays on this private class.
@@ -138,8 +146,14 @@ private class DerivedStateFlow<T>(
 
     override val value: T get() = outputFor(Array(sources.size) { sources[it].value })
     override val replayCache: List<T> get() = listOf(value)
-    override suspend fun collect(collector: FlowCollector<T>): Nothing {
-        pipeline(this).distinctUntilChanged().collect(collector)
-        awaitCancellation()
+
+    // Each collector gets its own MutableStateFlow, which a child coroutine feeds. So a slow
+    // collector skips old values, equal values are dropped, and onSubscription works.
+    override suspend fun collect(collector: FlowCollector<T>): Nothing = coroutineScope {
+        val latest = MutableStateFlow(value)
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            pipeline(this@DerivedStateFlow).collect { latest.value = it }
+        }
+        latest.collect(collector)
     }
 }
