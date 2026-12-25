@@ -20,19 +20,23 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.nonCancellable
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -40,10 +44,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.currentCoroutineContext
 
 class SyncTest {
 
@@ -313,7 +313,7 @@ class SyncTest {
                     }
                 }
             }
-            inFlight.first { it == 400 }
+            val _ = inFlight.first { it == 400 }
             release.complete(Unit)
             calls.awaitAll()
         }
@@ -394,7 +394,7 @@ class SyncTest {
     @Test
     fun suspendLazyRejectsAReentrantGetInsideNonCancellable() = runTest {
         lateinit var lazyValue: SuspendLazy<Int>
-        lazyValue = suspendLazy { withContext(NonCancellable) { lazyValue.get() } }
+        lazyValue = suspendLazy { nonCancellable { lazyValue.get() } }
         val failure = assertFailsWith<IllegalStateException> {
             withTimeout(5.seconds) { lazyValue.get() }
         }
@@ -427,7 +427,7 @@ class SyncTest {
         val flights = SingleFlight<String, Int>()
         val failure = assertFailsWith<IllegalStateException> {
             withTimeout(5.seconds) {
-                flights.run("k") { withContext(NonCancellable) { flights.run("k") { 1 } } }
+                flights.run("k") { nonCancellable { flights.run("k") { 1 } } }
             }
         }
         assertFalse(failure is CancellationException, "expected a fast failure, got $failure")
@@ -474,7 +474,7 @@ class SyncTest {
     @Test
     fun suspendLazyKeepsAValueThatFinishesAfterItsCallerWasCancelled() = runTest {
         var opened = 0
-        val lazyValue = suspendLazy { withContext(NonCancellable) { delay(100); opened++; "db#$opened" } }
+        val lazyValue = suspendLazy { nonCancellable { delay(100); opened++; "db#$opened" } }
         val caller = launch { lazyValue.get() }
         runCurrent()
         caller.cancelAndJoin()
@@ -487,7 +487,7 @@ class SyncTest {
     fun singleFlightSharesAValueThatFinishesAfterItsCallerWasCancelled() = runTest {
         val flights = SingleFlight<String, String>()
         var refreshes = 0
-        val refresh: suspend () -> String = { withContext(NonCancellable) { delay(100); refreshes++; "token#$refreshes" } }
+        val refresh: suspend () -> String = { nonCancellable { delay(100); refreshes++; "token#$refreshes" } }
         val owner = launch { flights.run("k", refresh) }
         runCurrent()
         val joiner = async { flights.run("k", refresh) }
@@ -558,10 +558,10 @@ class SyncTest {
     @Test
     fun aCancelledCallerDoesNotContinueWithTheValue() = runTest {
         val flights = SingleFlight<String, Int>()
-        val lazyValue = suspendLazy { withContext(NonCancellable) { delay(100); 1 } }
+        val lazyValue = suspendLazy { nonCancellable { delay(100); 1 } }
         var continued = 0
         val jobs = listOf(
-            launch { flights.run("k") { withContext(NonCancellable) { delay(100); 1 } }; continued++ },
+            launch { flights.run("k") { nonCancellable { delay(100); 1 } }; continued++ },
             launch { lazyValue.get(); continued++ },
         )
         delay(50)

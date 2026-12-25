@@ -64,7 +64,7 @@ class ProgressFutureJvmTest {
         val releaseHandler = CountDownLatch(1)
         try {
             val future = scope.asyncWithProgress(start = CoroutineStart.UNDISPATCHED) {
-                coroutineContext.job.invokeOnCompletion {
+                val _ = coroutineContext.job.invokeOnCompletion {
                     handlerRuns.countDown()
                     releaseHandler.await(10, TimeUnit.SECONDS)
                 }

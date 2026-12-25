@@ -240,7 +240,7 @@ public fun <T> CoroutineScope.asyncWithProgress(
     // read the open snapshot then fails its compare-and-set and sees `closed` on retry.
     // The completion handler and await() both call finishBar, in any order.
     val finishBar = { state.update { if (it.closed) it else Snapshot(Progress(1f, it.progress.phase), closed = true) } }
-    deferred.invokeOnCompletion { cause ->
+    val _ = deferred.invokeOnCompletion { cause ->
         if (cause == null) finishBar() else state.update { if (it.closed) it else Snapshot(it.progress, closed = true) }
     }
     return ProgressFuture(deferred, state.mapState { it.progress }, finishBar)

@@ -46,7 +46,7 @@ class StateFlowsTest {
         val source = MutableStateFlow(0)
         val doubled = source.mapState { calls++; it * 2 }
 
-        repeat(1000) { doubled.value }
+        repeat(1000) { val _ = doubled.value }
         assertEquals(1, calls)
 
         repeat(5) { backgroundScope.launch { doubled.collect { } } }
@@ -82,7 +82,7 @@ class StateFlowsTest {
         val chain = source.mapState { calls++; it + 1 }.mapState { calls++; it + 1 }.mapState { calls++; it + 1 }
         assertEquals(4, chain.value)
         assertEquals(3, calls)
-        repeat(100) { chain.value }
+        repeat(100) { val _ = chain.value }
         assertEquals(3, calls)
     }
 
@@ -178,7 +178,7 @@ class StateFlowsTest {
     fun mapStateStoresTheResultForANaNSource() {
         var runs = 0
         val derived = MutableStateFlow(Double.NaN).mapState { runs++; it }
-        repeat(10) { derived.value }
+        repeat(10) { val _ = derived.value }
         assertEquals(1, runs)
     }
 

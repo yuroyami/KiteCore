@@ -7,11 +7,11 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.nonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -68,7 +68,7 @@ public class SingleFlight<K, T> {
      *
      * **Cancellation.** When the caller that runs [block] is cancelled, the flight
      * stops. The joining callers do not get that cancellation: they start a new flight
-     * instead. When [block] still completes, for example in `NonCancellable`, every
+     * instead. When [block] still completes, for example in `nonCancellable { }`, every
      * joining caller gets its value, and the cancelled caller gets its cancellation. When a
      * joining caller is cancelled, only its own wait stops. A cancelled flight always frees
      * its key.
@@ -121,7 +121,7 @@ public class SingleFlight<K, T> {
                 finished?.takeIf { callerWasCancelled } ?: Result.failure(cause)
             }
             // Release the key before resolving the flight, so a joiner that retries starts a fresh one.
-            withContext(NonCancellable) {
+            nonCancellable {
                 mapLock.withLock { flights.remove(key) }
             }
             // A failure of a cancelled executor is its cancellation, which joiners must not share.
@@ -211,7 +211,7 @@ public class SuspendLazy<T> internal constructor(initializer: suspend () -> T) {
      *
      * **Cancellation.** When the caller that runs the initializer is cancelled, the
      * initializer stops and the value stays uninitialized. The next [get] runs it again.
-     * When the initializer still completes, for example in `NonCancellable`, the value is stored.
+     * When the initializer still completes, for example in `nonCancellable { }`, the value is stored.
      * When a waiting caller is cancelled, only its own wait stops.
      *
      * @throws IllegalStateException if the initializer, or a coroutine that inherits its
