@@ -21,7 +21,7 @@ six platforms: Android, JVM, iOS, macOS, JS, and Wasm.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:kitecore:0.3.1")
+            implementation("io.github.yuroyami:kitecore:0.4.0")
         }
     }
 }

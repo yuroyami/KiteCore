@@ -118,13 +118,13 @@ Requirements:
 | JDK | 11 |
 | Android | `minSdk` 21 |
 
-KiteCore is on Maven Central at `0.3.1`:
+KiteCore is on Maven Central at `0.4.0`:
 
 ```kotlin
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:kitecore:0.3.1")
+            implementation("io.github.yuroyami:kitecore:0.4.0")
         }
     }
 }
@@ -134,7 +134,7 @@ With the [Kotlin Toolchain](https://kotlin-toolchain.org), add it to `module.yam
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecore:0.3.1
+  - io.github.yuroyami:kitecore:0.4.0
 ```
 
 Good to know:
