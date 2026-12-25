@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- KiteCore now depends on kotlinx.coroutines 1.12.0-rc01 instead of 1.11.0. The dependency is
+  exported, so an app on an older version moves to 1.12.0-rc01 when it updates KiteCore.
 - The build moves to the Kotlin Toolchain 0.15.0. The Wasm artifact is `kitecore-wasm-js` again, instead of
   `kitecore-wasmjs`. Gradle finds it through the module metadata. Only a direct dependency on
   `kitecore-wasmjs` must change.

@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
  * - Nothing runs until something collects. Then each collector runs its own copy of the
  *   pipeline in one child coroutine, which ends with the collector. When many collectors share a
  *   derived value, use `map(...).stateIn(scope, SharingStarted.WhileSubscribed(5_000), initial)`.
- * - The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.11.0.
+ * - The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.12.0-rc01.
  *
  * @see combineStates
  */
@@ -73,7 +73,7 @@ public fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> {
  * of another, as with [combine][kotlinx.coroutines.flow.combine]. When both values come from
  * the same source, make them in one [mapState].
  *
- * The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.11.0.
+ * The result is KiteCore's own `StateFlow` class. It is tested with kotlinx-coroutines 1.12.0-rc01.
  */
 @Suppress("UNCHECKED_CAST")
 public fun <A, B, R> combineStates(
